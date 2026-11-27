@@ -1,0 +1,47 @@
+package com.nestly.comun;
+
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Configuración propia de Nestly (sección {@code nestly:} de application.yml).
+ */
+@ConfigurationProperties(prefix = "nestly")
+public record NestlyProperties(
+        Jwt jwt,
+        Fotos fotos,
+        Zona zona,
+        Cors cors,
+        Admin admin,
+        Geocodificacion geocodificacion) {
+
+    public record Jwt(String secreto, long expiracionHoras) {
+    }
+
+    public record Fotos(String directorio, int maxPorPublicacion) {
+    }
+
+    /** Rectángulo geográfico dentro del cual se aceptan publicaciones. */
+    public record Zona(double latMin, double latMax, double lngMin, double lngMax) {
+
+        public boolean contiene(double latitud, double longitud) {
+            return latitud >= latMin && latitud <= latMax
+                    && longitud >= lngMin && longitud <= lngMax;
+        }
+    }
+
+    public record Cors(List<String> origenes) {
+    }
+
+    public record Admin(List<String> emails) {
+
+        public boolean esAdmin(String email) {
+            return emails != null && email != null
+                    && emails.stream().anyMatch(e -> e.trim().equalsIgnoreCase(email));
+        }
+    }
+
+    public record Geocodificacion(String url, String userAgent, String sufijoBusqueda) {
+    }
+}

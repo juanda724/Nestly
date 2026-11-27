@@ -1,0 +1,31 @@
+package com.nestly.geocodificacion;
+
+import java.util.List;
+
+import com.nestly.geocodificacion.Geocodificador.ResultadoGeocodificacion;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Usado por el formulario de publicar: busca la dirección escrita y propone dónde poner el pin.
+ * Requiere sesión iniciada para no abusar del servicio gratuito de OpenStreetMap.
+ */
+@RestController
+@RequestMapping("/api/geocodificacion")
+public class GeocodificacionController {
+
+    private final Geocodificador geocodificador;
+
+    public GeocodificacionController(Geocodificador geocodificador) {
+        this.geocodificador = geocodificador;
+    }
+
+    @GetMapping
+    public List<ResultadoGeocodificacion> buscar(@RequestParam @NotBlank @Size(min = 3, max = 200) String direccion) {
+        return geocodificador.buscar(direccion);
+    }
+}

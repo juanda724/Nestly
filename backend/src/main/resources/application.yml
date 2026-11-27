@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: nestly-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nestly}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 50MB
+
+server:
+  port: ${PORT:8080}
+
+nestly:
+  jwt:
+    # Mínimo 32 caracteres. Si se deja vacío se genera uno aleatorio al arrancar
+    # (las sesiones se pierden cada vez que reinicias la API).
+    secreto: ${JWT_SECRET:}
+    expiracion-horas: 168
+  fotos:
+    directorio: ${FOTOS_DIR:./data/fotos}
+    max-por-publicacion: 6
+  zona:
+    # Rectángulo que cubre el área urbana de Armenia, Quindío
+    lat-min: 4.47
+    lat-max: 4.60
+    lng-min: -75.76
+    lng-max: -75.62
+  cors:
+    origenes:
+      - http://localhost:4200
+      - http://localhost:8081
+  admin:
+    # Correos (separados por coma) que tendrán rol de administrador
+    emails: ${NESTLY_ADMIN_EMAILS:}
+  geocodificacion:
+    url: https://nominatim.openstreetmap.org
+    user-agent: Nestly/0.1 (proyecto personal)
+    sufijo-busqueda: ", Armenia, Quindío, Colombia"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

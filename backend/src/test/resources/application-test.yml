@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:nestly;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+
+nestly:
+  jwt:
+    secreto: secreto-solo-para-pruebas-con-32-caracteres-o-mas
+  fotos:
+    directorio: target/fotos-prueba
+  admin:
+    emails: admin@nestly.test

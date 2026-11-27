@@ -1,0 +1,22 @@
+# Backend (Spring Boot)
+backend/target/
+backend/data/
+
+# Frontend (Angular / React Native)
+node_modules/
+dist/
+.angular/
+.expo/
+web-build/
+
+# IDEs y sistema
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Secretos locales
+.env
+*.local.yml
+*.local.properties

@@ -1,0 +1,192 @@
+package com.nestly.publicacion;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.nestly.foto.Foto;
+import com.nestly.usuario.Usuario;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "publicacion")
+public class Publicacion {
+
+    public enum TipoOperacion { ARRIENDO, VENTA }
+
+    public enum TipoInmueble { CASA, APARTAMENTO, APARTAESTUDIO }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "propietario_id", nullable = false)
+    private Usuario propietario;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_operacion", nullable = false, length = 20)
+    private TipoOperacion tipoOperacion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_inmueble", nullable = false, length = 20)
+    private TipoInmueble tipoInmueble;
+
+    @Column(nullable = false)
+    private Long precio;
+
+    @Column(name = "contacto_nombre", nullable = false, length = 120)
+    private String contactoNombre;
+
+    @Column(name = "contacto_telefono", nullable = false, length = 15)
+    private String contactoTelefono;
+
+    @Column(nullable = false, length = 120)
+    private String barrio;
+
+    @Column(nullable = false, length = 200)
+    private String direccion;
+
+    @Column(name = "nombre_conjunto", length = 120)
+    private String nombreConjunto;
+
+    private Integer piso;
+
+    @Column(nullable = false)
+    private Integer habitaciones;
+
+    @Column(nullable = false)
+    private Integer banos;
+
+    @Column(name = "metros_cuadrados")
+    private Integer metrosCuadrados;
+
+    @Column(name = "servicios_incluidos")
+    private Boolean serviciosIncluidos;
+
+    @Column(length = 2000)
+    private String descripcion;
+
+    @Column(nullable = false)
+    private Double latitud;
+
+    @Column(nullable = false)
+    private Double longitud;
+
+    @OneToMany(mappedBy = "publicacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden ASC")
+    private List<Foto> fotos = new ArrayList<>();
+
+    @Column(name = "creado_en", nullable = false)
+    private Instant creadoEn;
+
+    @Column(name = "actualizado_en", nullable = false)
+    private Instant actualizadoEn;
+
+    protected Publicacion() {
+    }
+
+    public Publicacion(Usuario propietario) {
+        this.propietario = propietario;
+    }
+
+    @PrePersist
+    void alCrear() {
+        creadoEn = Instant.now();
+        actualizadoEn = creadoEn;
+    }
+
+    @PreUpdate
+    void alActualizar() {
+        actualizadoEn = Instant.now();
+    }
+
+    public Long getId() { return id; }
+
+    public Usuario getPropietario() { return propietario; }
+
+    public TipoOperacion getTipoOperacion() { return tipoOperacion; }
+
+    public void setTipoOperacion(TipoOperacion tipoOperacion) { this.tipoOperacion = tipoOperacion; }
+
+    public TipoInmueble getTipoInmueble() { return tipoInmueble; }
+
+    public void setTipoInmueble(TipoInmueble tipoInmueble) { this.tipoInmueble = tipoInmueble; }
+
+    public Long getPrecio() { return precio; }
+
+    public void setPrecio(Long precio) { this.precio = precio; }
+
+    public String getContactoNombre() { return contactoNombre; }
+
+    public void setContactoNombre(String contactoNombre) { this.contactoNombre = contactoNombre; }
+
+    public String getContactoTelefono() { return contactoTelefono; }
+
+    public void setContactoTelefono(String contactoTelefono) { this.contactoTelefono = contactoTelefono; }
+
+    public String getBarrio() { return barrio; }
+
+    public void setBarrio(String barrio) { this.barrio = barrio; }
+
+    public String getDireccion() { return direccion; }
+
+    public void setDireccion(String direccion) { this.direccion = direccion; }
+
+    public String getNombreConjunto() { return nombreConjunto; }
+
+    public void setNombreConjunto(String nombreConjunto) { this.nombreConjunto = nombreConjunto; }
+
+    public Integer getPiso() { return piso; }
+
+    public void setPiso(Integer piso) { this.piso = piso; }
+
+    public Integer getHabitaciones() { return habitaciones; }
+
+    public void setHabitaciones(Integer habitaciones) { this.habitaciones = habitaciones; }
+
+    public Integer getBanos() { return banos; }
+
+    public void setBanos(Integer banos) { this.banos = banos; }
+
+    public Integer getMetrosCuadrados() { return metrosCuadrados; }
+
+    public void setMetrosCuadrados(Integer metrosCuadrados) { this.metrosCuadrados = metrosCuadrados; }
+
+    public Boolean getServiciosIncluidos() { return serviciosIncluidos; }
+
+    public void setServiciosIncluidos(Boolean serviciosIncluidos) { this.serviciosIncluidos = serviciosIncluidos; }
+
+    public String getDescripcion() { return descripcion; }
+
+    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+
+    public Double getLatitud() { return latitud; }
+
+    public void setLatitud(Double latitud) { this.latitud = latitud; }
+
+    public Double getLongitud() { return longitud; }
+
+    public void setLongitud(Double longitud) { this.longitud = longitud; }
+
+    public List<Foto> getFotos() { return fotos; }
+
+    public Instant getCreadoEn() { return creadoEn; }
+
+    public Instant getActualizadoEn() { return actualizadoEn; }
+}

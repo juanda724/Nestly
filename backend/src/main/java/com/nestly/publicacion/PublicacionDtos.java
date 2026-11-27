@@ -1,0 +1,156 @@
+package com.nestly.publicacion;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.nestly.comun.Validaciones;
+import com.nestly.foto.Foto;
+import com.nestly.publicacion.Publicacion.TipoInmueble;
+import com.nestly.publicacion.Publicacion.TipoOperacion;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+
+/** Objetos de entrada y salida de las publicaciones. */
+public final class PublicacionDtos {
+
+    private PublicacionDtos() {
+    }
+
+    /** Datos para crear o editar una publicación. */
+    public record PublicacionRequest(
+            @NotNull(message = "Indica si es arriendo o venta")
+            TipoOperacion tipoOperacion,
+
+            @NotNull(message = "Indica el tipo de inmueble")
+            TipoInmueble tipoInmueble,
+
+            @NotNull(message = "El precio es obligatorio")
+            @Positive(message = "El precio debe ser mayor que cero")
+            @Max(value = 100_000_000_000L, message = "El precio es demasiado alto")
+            Long precio,
+
+            @NotBlank(message = "El nombre de contacto es obligatorio")
+            @Size(max = 120, message = "Máximo 120 caracteres")
+            String contactoNombre,
+
+            @NotBlank(message = "El celular de contacto es obligatorio")
+            @Pattern(regexp = Validaciones.CELULAR, message = Validaciones.CELULAR_MENSAJE)
+            String contactoTelefono,
+
+            @NotBlank(message = "El barrio es obligatorio")
+            @Size(max = 120, message = "Máximo 120 caracteres")
+            String barrio,
+
+            @NotBlank(message = "La dirección es obligatoria")
+            @Size(max = 200, message = "Máximo 200 caracteres")
+            String direccion,
+
+            @Size(max = 120, message = "Máximo 120 caracteres")
+            String nombreConjunto,
+
+            @Min(value = 1, message = "El piso debe ser 1 o mayor")
+            @Max(value = 60, message = "El piso no es válido")
+            Integer piso,
+
+            @NotNull(message = "El número de habitaciones es obligatorio")
+            @Min(value = 0, message = "No puede ser negativo")
+            @Max(value = 30, message = "El número de habitaciones no es válido")
+            Integer habitaciones,
+
+            @NotNull(message = "El número de baños es obligatorio")
+            @Min(value = 0, message = "No puede ser negativo")
+            @Max(value = 20, message = "El número de baños no es válido")
+            Integer banos,
+
+            @Min(value = 1, message = "Los metros cuadrados deben ser mayores que cero")
+            @Max(value = 100_000, message = "Los metros cuadrados no son válidos")
+            Integer metrosCuadrados,
+
+            Boolean serviciosIncluidos,
+
+            @Size(max = 2000, message = "Máximo 2000 caracteres")
+            String descripcion,
+
+            @NotNull(message = "Ubica el inmueble en el mapa")
+            Double latitud,
+
+            @NotNull(message = "Ubica el inmueble en el mapa")
+            Double longitud) {
+
+        /** En arriendo es obligatorio decir si los servicios públicos están incluidos. */
+        @JsonIgnore
+        @AssertTrue(message = "Indica si los servicios públicos están incluidos en el arriendo")
+        public boolean isServiciosIncluidosValido() {
+            return tipoOperacion != TipoOperacion.ARRIENDO || serviciosIncluidos != null;
+        }
+    }
+
+    /** Versión corta para pintar el mapa y la lista. */
+    public record PublicacionResumen(
+            Long id,
+            TipoOperacion tipoOperacion,
+            TipoInmueble tipoInmueble,
+            Long precio,
+            String barrio,
+            Integer habitaciones,
+            Integer banos,
+            Integer metrosCuadrados,
+            Double latitud,
+            Double longitud,
+            String fotoPortada) {
+
+        public static PublicacionResumen de(Publicacion p) {
+            String portada = p.getFotos().isEmpty() ? null : p.getFotos().getFirst().getUrl();
+            return new PublicacionResumen(p.getId(), p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
+                    p.getBarrio(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
+                    p.getLatitud(), p.getLongitud(), portada);
+        }
+    }
+
+    public record FotoResponse(Long id, String url) {
+
+        public static FotoResponse de(Foto f) {
+            return new FotoResponse(f.getId(), f.getUrl());
+        }
+    }
+
+    /** Toda la información de una publicación, incluido el contacto del dueño. */
+    public record PublicacionDetalle(
+            Long id,
+            TipoOperacion tipoOperacion,
+            TipoInmueble tipoInmueble,
+            Long precio,
+            String contactoNombre,
+            String contactoTelefono,
+            String barrio,
+            String direccion,
+            String nombreConjunto,
+            Integer piso,
+            Integer habitaciones,
+            Integer banos,
+            Integer metrosCuadrados,
+            Boolean serviciosIncluidos,
+            String descripcion,
+            Double latitud,
+            Double longitud,
+            List<FotoResponse> fotos,
+            Instant creadoEn,
+            Instant actualizadoEn) {
+
+        public static PublicacionDetalle de(Publicacion p) {
+            return new PublicacionDetalle(p.getId(), p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
+                    p.getContactoNombre(), p.getContactoTelefono(), p.getBarrio(), p.getDireccion(),
+                    p.getNombreConjunto(), p.getPiso(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
+                    p.getServiciosIncluidos(), p.getDescripcion(), p.getLatitud(), p.getLongitud(),
+                    p.getFotos().stream().map(FotoResponse::de).toList(),
+                    p.getCreadoEn(), p.getActualizadoEn());
+        }
+    }
+}
