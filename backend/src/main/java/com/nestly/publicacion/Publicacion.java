@@ -56,6 +56,10 @@ public class Publicacion {
     @Column(name = "contacto_telefono", nullable = false, length = 15)
     private String contactoTelefono;
 
+    /** Opcional: solo se muestra si el propietario decide compartirlo. */
+    @Column(name = "contacto_email", length = 160)
+    private String contactoEmail;
+
     @Column(nullable = false, length = 120)
     private String barrio;
 
@@ -139,6 +143,10 @@ public class Publicacion {
     public String getContactoTelefono() { return contactoTelefono; }
 
     public void setContactoTelefono(String contactoTelefono) { this.contactoTelefono = contactoTelefono; }
+
+    public String getContactoEmail() { return contactoEmail; }
+
+    public void setContactoEmail(String contactoEmail) { this.contactoEmail = contactoEmail; }
 
     public String getBarrio() { return barrio; }
 

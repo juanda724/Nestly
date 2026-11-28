@@ -9,9 +9,7 @@
 
 .barra__contenido {
   height: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 1.5rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -28,80 +26,25 @@
   text-decoration: none;
 }
 
-.barra__menu {
-  display: none;
-  min-height: 44px;
-  padding: 0 1rem;
-  border: 1px solid var(--borde);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.nav {
+.barra__acciones {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.75rem;
 }
 
-.nav__enlace {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0.85rem;
-  border-radius: var(--radio-pequeno);
-  color: var(--texto);
-  font-weight: 600;
-  text-decoration: none;
+/* El espacio entre "Publicar" e "inmueble" lo da el gap del botón */
+.boton-publicar {
+  gap: 0.3rem;
+  padding-left: 0.85rem;
 }
 
-.nav__enlace:hover {
-  background: #eef0f3;
-}
-
-.nav__enlace--activo {
-  color: var(--color-primario-oscuro);
-  background: var(--color-primario-suave);
-}
-
-.nav__salir {
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.nav .boton {
-  margin-left: 0.5rem;
-}
-
-@media (max-width: 860px) {
-  .barra__menu {
-    display: inline-block;
+@media (max-width: 600px) {
+  .barra__contenido {
+    padding: 0 0.75rem;
   }
 
-  .nav {
+  /* En pantallas pequeñas el botón dice solo "Publicar" */
+  .boton-publicar__extra {
     display: none;
-    position: absolute;
-    top: var(--alto-barra);
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    align-items: stretch;
-    padding: 0.75rem 1rem 1rem;
-    background: var(--superficie);
-    border-bottom: 1px solid var(--borde);
-    box-shadow: var(--sombra);
-  }
-
-  .nav--abierta {
-    display: flex;
-  }
-
-  .nav .boton {
-    margin: 0.5rem 0 0;
   }
 }

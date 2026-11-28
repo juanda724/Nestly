@@ -58,7 +58,8 @@ export const MAPA_HTML = `<!doctype html>
   var pinEditable = null;
   var ultima = null;
 
-  function ponerPin(pos, centrar) {
+  // deUsuario: true si el pin lo puso o movió la persona (no el código al cargar datos)
+  function ponerPin(pos, centrar, deUsuario) {
     if (!limites.contains(pos)) { enviar({ tipo: 'fueraDeZona' }); return; }
     if (!pinEditable) {
       pinEditable = L.marker(pos, { draggable: true, icon: icono('#0f766e', true) }).addTo(mapa);
@@ -70,14 +71,14 @@ export const MAPA_HTML = `<!doctype html>
           return;
         }
         ultima = p;
-        enviar({ tipo: 'ubicacion', lat: p.lat, lng: p.lng });
+        enviar({ tipo: 'ubicacion', lat: p.lat, lng: p.lng, deUsuario: true });
       });
     } else {
       pinEditable.setLatLng(pos);
     }
     ultima = pos;
     if (centrar) { mapa.setView(pos, 17); }
-    enviar({ tipo: 'ubicacion', lat: pos.lat, lng: pos.lng });
+    enviar({ tipo: 'ubicacion', lat: pos.lat, lng: pos.lng, deUsuario: !!deUsuario });
   }
 
   var acciones = {
@@ -106,11 +107,11 @@ export const MAPA_HTML = `<!doctype html>
     },
     centrar: function (m) { mapa.setView([m.lat, m.lng], m.zoom || mapa.getZoom()); },
     editable: function () { modoEdicion = true; },
-    ponerPin: function (m) { ponerPin(L.latLng(m.lat, m.lng), true); }
+    ponerPin: function (m) { ponerPin(L.latLng(m.lat, m.lng), true, false); }
   };
 
   mapa.on('click', function (e) {
-    if (modoEdicion) { ponerPin(e.latlng, false); } else { enviar({ tipo: 'mapaTocado' }); }
+    if (modoEdicion) { ponerPin(e.latlng, false, true); } else { enviar({ tipo: 'mapaTocado' }); }
   });
 
   function recibir(datos) {

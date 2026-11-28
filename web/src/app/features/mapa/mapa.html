@@ -38,24 +38,24 @@
     </div>
   </div>
 
-  <div class="pagina-mapa__cuerpo">
-    <div class="pagina-mapa__mapa" #mapa role="region" aria-label="Mapa de inmuebles"></div>
+  <div class="pagina-mapa__mapa" #mapa role="region" aria-label="Mapa de inmuebles"></div>
 
-    <aside class="pagina-mapa__lista" aria-label="Lista de inmuebles" aria-live="polite">
-      @if (cargando()) {
-        <p class="estado">Cargando inmuebles...</p>
-      } @else if (error(); as mensaje) {
-        <div class="alerta alerta--error">
-          <p>{{ mensaje }}</p>
-          <button type="button" class="boton boton--secundario boton--pequeno" (click)="cargar()">
-            Reintentar
-          </button>
-        </div>
-      } @else {
-        <p class="lista__conteo">
-          {{ publicaciones().length }} {{ publicaciones().length === 1 ? 'inmueble disponible' : 'inmuebles disponibles' }}
-        </p>
+  <section class="pagina-mapa__lista" aria-label="Lista de inmuebles" aria-live="polite">
+    @if (cargando()) {
+      <p class="estado">Cargando inmuebles...</p>
+    } @else if (error(); as mensaje) {
+      <div class="alerta alerta--error">
+        <p>{{ mensaje }}</p>
+        <button type="button" class="boton boton--secundario boton--pequeno" (click)="cargar()">
+          Reintentar
+        </button>
+      </div>
+    } @else {
+      <h2 class="lista__conteo">
+        {{ publicaciones().length }} {{ publicaciones().length === 1 ? 'inmueble disponible' : 'inmuebles disponibles' }}
+      </h2>
 
+      <div class="cuadricula">
         @for (p of publicaciones(); track p.id) {
           <article class="tarjeta" [class.tarjeta--seleccionada]="seleccionada() === p.id">
             <button type="button" class="tarjeta__foto" (click)="enfocar(p)">
@@ -99,7 +99,7 @@
             <a routerLink="/publicar" class="boton boton--primario">Publicar un inmueble</a>
           </div>
         }
-      }
-    </aside>
-  </div>
+      </div>
+    }
+  </section>
 </section>

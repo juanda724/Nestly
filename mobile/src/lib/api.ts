@@ -1,6 +1,7 @@
 import { API_URL } from './config';
 import {
   AuthResponse,
+  DireccionSugerida,
   Foto,
   FotoLocal,
   PublicacionDetalle,
@@ -128,6 +129,9 @@ export const api = {
 
   eliminarFoto: (id: number, fotoId: number) =>
     solicitud<void>(`/api/publicaciones/${id}/fotos/${fotoId}`, { metodo: 'DELETE' }),
+
+  geocodificarInversa: (latitud: number, longitud: number) =>
+    solicitud<DireccionSugerida>(`/api/geocodificacion/inversa?latitud=${latitud}&longitud=${longitud}`),
 
   geocodificar: (direccion: string) =>
     solicitud<ResultadoGeocodificacion[]>(`/api/geocodificacion?direccion=${encodeURIComponent(direccion)}`),

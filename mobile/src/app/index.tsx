@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapaLeaflet } from '@/components/mapa/mapa-leaflet';
+import { MenuUsuario } from '@/components/menu-usuario';
 import { PinMapa } from '@/components/mapa/use-puente-mapa';
 import { TarjetaPublicacion } from '@/components/tarjeta-publicacion';
 import { Alerta, Boton, Cargando } from '@/components/ui';
@@ -21,6 +22,7 @@ const FILTROS: { valor: TipoOperacion | null; texto: string; color?: string }[] 
 
 export default function PantallaMapa() {
   const insets = useSafeAreaInsets();
+  const angosto = useWindowDimensions().width < 400;
   const [filtro, setFiltro] = useState<TipoOperacion | null>(null);
   const [vista, setVista] = useState<'mapa' | 'lista'>('mapa');
   const [publicaciones, setPublicaciones] = useState<PublicacionResumen[]>([]);
@@ -73,13 +75,28 @@ export default function PantallaMapa() {
       <View style={[estilos.barra, { paddingTop: insets.top + 8 }]}>
         <View style={estilos.encabezado}>
           <Text style={estilos.marca}>Nestly</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setVista(vista === 'mapa' ? 'lista' : 'mapa')}
-            style={estilos.cambioVista}>
-            <Ionicons name={vista === 'mapa' ? 'list' : 'map'} size={18} color={colores.primarioOscuro} />
-            <Text style={estilos.textoCambioVista}>{vista === 'mapa' ? 'Ver lista' : 'Ver mapa'}</Text>
-          </Pressable>
+          <View style={estilos.accionesBarra}>
+            {/* En celulares angostos el cambio de vista queda solo con ícono para que quepa "Publicar" */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={vista === 'mapa' ? 'Ver lista' : 'Ver mapa'}
+              onPress={() => setVista(vista === 'mapa' ? 'lista' : 'mapa')}
+              style={[estilos.cambioVista, angosto && estilos.soloIcono]}>
+              <Ionicons name={vista === 'mapa' ? 'list' : 'map'} size={18} color={colores.primarioOscuro} />
+              {!angosto && (
+                <Text style={estilos.textoCambioVista}>{vista === 'mapa' ? 'Ver lista' : 'Ver mapa'}</Text>
+              )}
+            </Pressable>
+            {/* Sin sesión, la pantalla de publicar invita a ingresar o crear una cuenta */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/publicar')}
+              style={({ pressed }) => [estilos.publicar, pressed && estilos.presionado]}>
+              <Ionicons name="add" size={18} color="#fff" />
+              <Text style={estilos.textoPublicar}>Publicar</Text>
+            </Pressable>
+            <MenuUsuario />
+          </View>
         </View>
         <View style={estilos.filtros} accessibilityRole="radiogroup" accessibilityLabel="Filtrar por tipo de oferta">
           {FILTROS.map((f) => {
@@ -180,6 +197,20 @@ const estilos = StyleSheet.create({
   },
   encabezado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   marca: { fontSize: 24, fontWeight: '800', color: colores.texto },
+  accionesBarra: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  soloIcono: { width: 40, paddingHorizontal: 0, justifyContent: 'center' },
+  publicar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 40,
+    paddingLeft: 10,
+    paddingRight: 14,
+    borderRadius: 999,
+    backgroundColor: colores.primario,
+  },
+  textoPublicar: { color: '#fff', fontWeight: '700' },
+  presionado: { opacity: 0.8 },
   cambioVista: {
     flexDirection: 'row',
     alignItems: 'center',

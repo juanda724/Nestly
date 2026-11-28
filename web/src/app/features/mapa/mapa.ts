@@ -79,8 +79,12 @@ export class Mapa {
       });
 
     afterNextRender(() => {
-      this.mapa = crearMapa(this.contenedor().nativeElement);
-      this.capa.addTo(this.mapa);
+      // La rueda del ratón baja por la página; solo hace zoom después de hacer clic en el mapa
+      const mapa = crearMapa(this.contenedor().nativeElement, { scrollWheelZoom: false });
+      mapa.on('click', () => mapa.scrollWheelZoom.enable());
+      mapa.on('mouseout', () => mapa.scrollWheelZoom.disable());
+      this.mapa = mapa;
+      this.capa.addTo(mapa);
       this.pintar(true);
     });
 
@@ -105,9 +109,8 @@ export class Mapa {
     if (!this.mapa) {
       return;
     }
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      this.contenedor().nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    // La lista está debajo del mapa: se sube hasta él para que se vea el inmueble elegido
+    this.contenedor().nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
     this.mapa.closePopup();
     // La ventana se abre al terminar el movimiento para que Leaflet la acomode dentro del mapa
     this.mapa.once('moveend', () => this.marcadores.get(p.id)?.openPopup());

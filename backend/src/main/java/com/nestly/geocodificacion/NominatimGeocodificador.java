@@ -2,6 +2,7 @@ package com.nestly.geocodificacion;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -77,6 +78,63 @@ public class NominatimGeocodificador implements Geocodificador {
         }
     }
 
+    @Override
+    public DireccionSugerida buscarInversa(double latitud, double longitud) {
+        if (!props.zona().contiene(latitud, longitud)) {
+            throw NestlyException.invalido("La ubicación debe estar dentro de Armenia, Quindío");
+        }
+        esperarTurno();
+        try {
+            LugarInverso lugar = cliente.get()
+                    .uri(u -> u.path("/reverse")
+                            .queryParam("lat", String.format(Locale.ROOT, "%.7f", latitud))
+                            .queryParam("lon", String.format(Locale.ROOT, "%.7f", longitud))
+                            .queryParam("format", "jsonv2")
+                            .queryParam("zoom", 18)
+                            .queryParam("addressdetails", 1)
+                            .build())
+                    .retrieve()
+                    .body(LugarInverso.class);
+            return sugerir(lugar == null ? null : lugar.direccion());
+        } catch (RestClientException e) {
+            log.warn("Falló la búsqueda inversa en Nominatim", e);
+            throw NestlyException.servicioNoDisponible(
+                    "No se pudo obtener la dirección de ese punto. Escríbela manualmente.");
+        }
+    }
+
+    /**
+     * Arma la sugerencia con los datos de OpenStreetMap. Ejemplo para Armenia:
+     * {"road": "Calle 7A", "neighbourhood": "Modelo", "suburb": "Fundadores", ...}
+     * → dirección "Calle 7A", barrio "Modelo".
+     */
+    static DireccionSugerida sugerir(Map<String, String> datos) {
+        if (datos == null) {
+            return new DireccionSugerida(null, null, false);
+        }
+        String calle = primero(datos, "road", "pedestrian", "footway", "path");
+        String numero = datos.get("house_number");
+        String direccion = calle == null ? null : (numero == null ? calle : calle + " # " + numero);
+
+        // "suburb" en Armenia suele ser la comuna ("Comuna Quimbaya"), que no es un barrio
+        String barrio = primero(datos, "neighbourhood", "residential", "quarter");
+        if (barrio == null) {
+            String sector = datos.get("suburb");
+            barrio = sector != null && !sector.startsWith("Comuna") ? sector : null;
+        }
+        return new DireccionSugerida(direccion, barrio, direccion != null && numero != null);
+    }
+
+    private static String primero(Map<String, String> datos, String... claves) {
+        for (String clave : claves) {
+            String valor = datos.get(clave);
+            if (valor != null && !valor.isBlank()) {
+                return valor.trim();
+            }
+        }
+        return null;
+    }
+
     /**
      * Nominatim devuelve descripciones muy largas ("Carrera 14, La Lorena, Comuna Quimbaya, Perímetro
      * Urbano Armenia, Armenia, Capital, Quindío, ..."). Para elegir basta con calle, sector y comuna.
@@ -100,6 +158,10 @@ public class NominatimGeocodificador implements Geocodificador {
             }
         }
         ultimaConsulta = System.currentTimeMillis();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record LugarInverso(@JsonProperty("address") Map<String, String> direccion) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

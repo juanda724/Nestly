@@ -16,10 +16,12 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
+import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { leerError } from '../../core/errores';
 import {
+  DireccionSugerida,
   Foto,
   PublicacionDetalle,
   PublicacionRequest,
@@ -32,7 +34,7 @@ import { ETIQUETA_INMUEBLE, normalizarCelular, pesos, urlFoto } from '../../shar
 import { LIMITES_ARMENIA, crearMapa, iconoPin } from '../../shared/mapa-base';
 import { mensajeError, validadorCelular } from '../../shared/validacion';
 
-const MAX_FOTOS = 6;
+const MAX_FOTOS = 8; // igual que nestly.fotos.max-por-publicacion en la API
 const MAX_BYTES_FOTO = 8 * 1024 * 1024;
 const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -55,7 +57,8 @@ type Campo =
   | 'serviciosIncluidos'
   | 'descripcion'
   | 'contactoNombre'
-  | 'contactoTelefono';
+  | 'contactoTelefono'
+  | 'contactoEmail';
 
 /** Formulario para crear (ruta /publicar) o editar (ruta /publicaciones/:id/editar) una publicación. */
 @Component({
@@ -99,6 +102,8 @@ export class FormularioPublicacion {
     descripcion: ['', Validators.maxLength(2000)],
     contactoNombre: [this.sesion.usuario()?.nombre ?? '', [Validators.required, Validators.maxLength(120)]],
     contactoTelefono: [this.sesion.usuario()?.telefono ?? '', [Validators.required, validadorCelular]],
+    // Opcional y vacío por defecto: el propietario decide si comparte su correo
+    contactoEmail: ['', [Validators.email, Validators.maxLength(160)]],
   });
 
   protected readonly tipoOperacion = toSignal(this.form.controls.tipoOperacion.valueChanges, {
@@ -136,7 +141,35 @@ export class FormularioPublicacion {
   private mapa?: L.Map;
   private marcador?: L.Marker;
 
+  /** true mientras Dirección o Barrio tengan el valor que puso el mapa (y no el usuario). */
+  private direccionDelMapa = false;
+  private barrioDelMapa = false;
+  protected readonly buscandoDireccionPin = signal(false);
+  private readonly consultasPin = new Subject<L.LatLng>();
+
   constructor() {
+    // Al ubicar el pin, se consulta la dirección de ese punto (switchMap descarta consultas viejas)
+    this.consultasPin
+      .pipe(
+        tap(() => this.buscandoDireccionPin.set(true)),
+        switchMap((pos) =>
+          this.api.geocodificarInversa(pos.lat, pos.lng).pipe(catchError(() => of(null))),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((sugerencia) => {
+        this.buscandoDireccionPin.set(false);
+        if (sugerencia) {
+          this.aplicarSugerencia(sugerencia);
+        }
+      });
+
+    // Si el usuario escribe, el campo deja de considerarse "del mapa" y no se vuelve a reemplazar
+    this.form.controls.direccion.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => (this.direccionDelMapa = false));
+    this.form.controls.barrio.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => (this.barrioDelMapa = false));
+
     // "Servicios incluidos" solo se pregunta en arriendo
     this.form.controls.tipoOperacion.valueChanges.pipe(takeUntilDestroyed()).subscribe((tipo) => {
       const control = this.form.controls.serviciosIncluidos;
@@ -220,22 +253,28 @@ export class FormularioPublicacion {
   }
 
   private iniciarMapa(): void {
-    this.mapa = crearMapa(this.contenedorMapa().nativeElement, { scrollWheelZoom: false });
-    this.mapa.on('click', (e: L.LeafletMouseEvent) => this.ponerPin(e.latlng, false));
+    // La rueda del ratón hace zoom con el puntero sobre el mapa, para ubicar el pin con precisión
+    this.mapa = crearMapa(this.contenedorMapa().nativeElement, { scrollWheelZoom: true });
+    this.mapa.on('click', (e: L.LeafletMouseEvent) => {
+      if (this.ponerPin(e.latlng, false)) {
+        this.consultasPin.next(e.latlng);
+      }
+    });
     const actual = this.ubicacion();
     if (actual) {
       this.ponerPin(actual, true);
     }
   }
 
-  private ponerPin(posicion: L.LatLng, centrar: boolean): void {
+  /** Devuelve false si la posición está fuera de Armenia. */
+  private ponerPin(posicion: L.LatLng, centrar: boolean): boolean {
     if (!LIMITES_ARMENIA.contains(posicion)) {
       this.avisoUbicacion.set('Esa ubicación está fuera de Armenia. Solo se pueden publicar inmuebles de Armenia.');
-      return;
+      return false;
     }
     this.ubicacion.set(posicion);
     if (!this.mapa) {
-      return; // el mapa la pintará al crearse
+      return true; // el mapa la pintará al crearse
     }
     if (this.marcador) {
       this.marcador.setLatLng(posicion);
@@ -251,6 +290,7 @@ export class FormularioPublicacion {
         if (LIMITES_ARMENIA.contains(nueva)) {
           this.ubicacion.set(nueva);
           this.avisoUbicacion.set(null);
+          this.consultasPin.next(nueva);
         } else {
           this.marcador!.setLatLng(this.ubicacion()!);
           this.avisoUbicacion.set('El pin debe quedar dentro de Armenia.');
@@ -260,6 +300,38 @@ export class FormularioPublicacion {
     if (centrar) {
       this.mapa.setView(posicion, 17);
     }
+    return true;
+  }
+
+  /**
+   * Llena Dirección y Barrio con lo que OpenStreetMap conoce del punto, sin reemplazar
+   * lo que el usuario haya escrito.
+   */
+  private aplicarSugerencia(s: DireccionSugerida): void {
+    const llenados: string[] = [];
+    const direccion = this.form.controls.direccion;
+    if (s.direccion && (!direccion.value.trim() || this.direccionDelMapa)) {
+      direccion.setValue(s.direccion, { emitEvent: false });
+      direccion.markAsTouched();
+      this.direccionDelMapa = true;
+      llenados.push('la dirección');
+    }
+    const barrio = this.form.controls.barrio;
+    if (s.barrio && (!barrio.value.trim() || this.barrioDelMapa)) {
+      barrio.setValue(s.barrio, { emitEvent: false });
+      barrio.markAsTouched();
+      this.barrioDelMapa = true;
+      llenados.push('el barrio');
+    }
+    if (llenados.length === 0) {
+      return;
+    }
+    const completado = `Se completó ${llenados.join(' y ')} según la ubicación del pin.`;
+    this.avisoUbicacion.set(
+      this.direccionDelMapa && !s.incluyeNumero
+        ? `${completado} Agrega el número de la casa a la dirección, por ejemplo: ${s.direccion} # 15-30.`
+        : `${completado} Revisa que sea correcto.`,
+    );
   }
 
   // ---------- Fotos ----------
@@ -300,6 +372,16 @@ export class FormularioPublicacion {
       next: () => this.fotosExistentes.update((lista) => lista.filter((f) => f.id !== foto.id)),
       error: (e) => this.avisoFotos.set(leerError(e).mensaje),
     });
+  }
+
+  // ---------- Contacto ----------
+
+  protected readonly correoCuenta = this.sesion.usuario()?.email ?? null;
+
+  protected usarCorreoCuenta(): void {
+    const control = this.form.controls.contactoEmail;
+    control.setValue(this.correoCuenta ?? '');
+    control.markAsTouched();
   }
 
   // ---------- Guardar ----------
@@ -372,6 +454,7 @@ export class FormularioPublicacion {
       precio: Math.round(v.precio!),
       contactoNombre: v.contactoNombre.trim(),
       contactoTelefono: normalizarCelular(v.contactoTelefono),
+      contactoEmail: texto(v.contactoEmail),
       barrio: v.barrio.trim(),
       direccion: v.direccion.trim(),
       nombreConjunto: texto(v.nombreConjunto),
@@ -434,6 +517,7 @@ export class FormularioPublicacion {
       descripcion: p.descripcion ?? '',
       contactoNombre: p.contactoNombre,
       contactoTelefono: p.contactoTelefono,
+      contactoEmail: p.contactoEmail ?? '',
     });
     this.fotosExistentes.set(p.fotos);
     this.ponerPin(L.latLng(p.latitud, p.longitud), true);

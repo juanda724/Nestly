@@ -27,11 +27,14 @@ public class FotoService {
     private final PublicacionRepository publicaciones;
     private final FotoStorage storage;
     private final NestlyProperties props;
+    private final ProcesadorFotos procesador;
 
-    public FotoService(PublicacionRepository publicaciones, FotoStorage storage, NestlyProperties props) {
+    public FotoService(PublicacionRepository publicaciones, FotoStorage storage, NestlyProperties props,
+                       ProcesadorFotos procesador) {
         this.publicaciones = publicaciones;
         this.storage = storage;
         this.props = props;
+        this.procesador = procesador;
     }
 
     @Transactional
@@ -46,15 +49,14 @@ public class FotoService {
             throw NestlyException.invalido("Cada publicación puede tener máximo " + maximo + " fotos");
         }
 
-        // Primero se valida todo, para no guardar a medias
+        // Primero se validan y reducen todas, para no guardar a medias
         List<byte[]> contenidos = new ArrayList<>();
-        List<TipoImagen> tipos = new ArrayList<>();
         for (MultipartFile archivo : validos) {
             byte[] bytes = leer(archivo);
-            TipoImagen tipo = TipoImagen.detectar(bytes).orElseThrow(() -> NestlyException.invalido(
-                    "\"" + archivo.getOriginalFilename() + "\" no es una imagen válida (usa JPG, PNG o WEBP)"));
-            contenidos.add(bytes);
-            tipos.add(tipo);
+            String nombre = archivo.getOriginalFilename();
+            TipoImagen.detectar(bytes).orElseThrow(() -> NestlyException.invalido(
+                    "\"" + nombre + "\" no es una imagen válida (usa JPG, PNG o WEBP)"));
+            contenidos.add(procesador.reducir(bytes, nombre));
         }
 
         List<String> guardados = new ArrayList<>();
@@ -70,7 +72,7 @@ public class FotoService {
 
         int orden = publicacion.getFotos().stream().mapToInt(Foto::getOrden).max().orElse(0);
         for (int i = 0; i < contenidos.size(); i++) {
-            String nombre = storage.guardar(contenidos.get(i), tipos.get(i));
+            String nombre = storage.guardar(contenidos.get(i), TipoImagen.JPEG); // todas quedan en JPG
             guardados.add(nombre);
             publicacion.getFotos().add(new Foto(publicacion, nombre, ++orden));
         }

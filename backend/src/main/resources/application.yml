@@ -13,8 +13,9 @@ spring:
     enabled: true
   servlet:
     multipart:
+      # Tamaño de las fotos tal como llegan (luego se reducen a ~300 KB): 8 fotos de 8 MB + margen
       max-file-size: 8MB
-      max-request-size: 50MB
+      max-request-size: 70MB
 
 server:
   port: ${PORT:8080}
@@ -27,7 +28,7 @@ nestly:
     expiracion-horas: 168
   fotos:
     directorio: ${FOTOS_DIR:./data/fotos}
-    max-por-publicacion: 6
+    max-por-publicacion: 8
   zona:
     # Rectángulo que cubre el área urbana de Armenia, Quindío
     lat-min: 4.47

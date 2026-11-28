@@ -28,7 +28,8 @@ export interface MapaLeafletProps {
   centro?: { lat: number; lng: number; zoom?: number };
   onPinTocado?(id: number): void;
   onMapaTocado?(): void;
-  onUbicacion?(lat: number, lng: number): void;
+  /** deUsuario: la persona tocó el mapa o arrastró el pin (no fue el código al cargar datos). */
+  onUbicacion?(lat: number, lng: number, deUsuario: boolean): void;
   onFueraDeZona?(): void;
 }
 
@@ -106,7 +107,7 @@ export function usePuenteMapa(props: MapaLeafletProps, enviarCrudo: (m: Mensaje)
           h.onMapaTocado?.();
           break;
         case 'ubicacion':
-          h.onUbicacion?.(m.lat as number, m.lng as number);
+          h.onUbicacion?.(m.lat as number, m.lng as number, m.deUsuario === true);
           break;
         case 'fueraDeZona':
           h.onFueraDeZona?.();

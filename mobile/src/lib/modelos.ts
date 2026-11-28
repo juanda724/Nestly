@@ -51,6 +51,7 @@ export interface PublicacionDetalle {
   precio: number;
   contactoNombre: string;
   contactoTelefono: string;
+  contactoEmail: string | null;
   barrio: string;
   direccion: string;
   nombreConjunto: string | null;
@@ -73,6 +74,7 @@ export interface PublicacionRequest {
   precio: number;
   contactoNombre: string;
   contactoTelefono: string;
+  contactoEmail: string | null;
   barrio: string;
   direccion: string;
   nombreConjunto: string | null;
@@ -84,6 +86,13 @@ export interface PublicacionRequest {
   descripcion: string | null;
   latitud: number;
   longitud: number;
+}
+
+/** Dirección y barrio aproximados de un punto del mapa (pueden venir vacíos). */
+export interface DireccionSugerida {
+  direccion: string | null;
+  barrio: string | null;
+  incluyeNumero: boolean;
 }
 
 export interface ResultadoGeocodificacion {

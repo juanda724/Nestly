@@ -13,8 +13,9 @@ import {
 
 import { ErrorApi, api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
-import { ETIQUETA_INMUEBLE, celularValido, normalizarCelular, pesos, urlFoto } from '@/lib/formato';
+import { ETIQUETA_INMUEBLE, celularValido, correoValido, normalizarCelular, pesos, urlFoto } from '@/lib/formato';
 import {
+  DireccionSugerida,
   Foto,
   FotoLocal,
   PublicacionDetalle,
@@ -30,7 +31,7 @@ import { MapaLeaflet } from './mapa/mapa-leaflet';
 import { MapaControl } from './mapa/use-puente-mapa';
 import { Alerta, Boton, Campo, Cargando, Opciones, Panel, Subtitulo, TextoSuave } from './ui';
 
-const MAX_FOTOS = 6;
+const MAX_FOTOS = 8; // igual que nestly.fotos.max-por-publicacion en la API
 const MAX_BYTES_FOTO = 8 * 1024 * 1024;
 const TIPOS_INMUEBLE = Object.keys(ETIQUETA_INMUEBLE) as TipoInmueble[];
 
@@ -70,6 +71,8 @@ export function FormularioPublicacion({
   const [descripcion, setDescripcion] = useState('');
   const [contactoNombre, setContactoNombre] = useState(usuario?.nombre ?? '');
   const [contactoTelefono, setContactoTelefono] = useState(usuario?.telefono ?? '');
+  // Opcional y vacío por defecto: el propietario decide si comparte su correo
+  const [contactoEmail, setContactoEmail] = useState('');
 
   const [ubicacion, setUbicacion] = useState<{ lat: number; lng: number } | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -102,6 +105,68 @@ export function FormularioPublicacion({
       limpiarError(campo);
     };
 
+  // Lo que escribe el usuario en Dirección o Barrio no se vuelve a reemplazar con datos del mapa
+  const alCambiarDireccion = (texto: string) => {
+    setDireccion(texto);
+    limpiarError('direccion');
+    direccionDelMapa.current = false;
+  };
+  const alCambiarBarrio = (texto: string) => {
+    setBarrio(texto);
+    limpiarError('barrio');
+    barrioDelMapa.current = false;
+  };
+
+  // ---------- Dirección a partir del pin ----------
+
+  /** true mientras Dirección o Barrio tengan el valor que puso el mapa (y no el usuario). */
+  const direccionDelMapa = useRef(false);
+  const barrioDelMapa = useRef(false);
+  const consultaPin = useRef(0);
+  const valoresActuales = useRef({ direccion: '', barrio: '' });
+  const [buscandoDireccionPin, setBuscandoDireccionPin] = useState(false);
+
+  useEffect(() => {
+    valoresActuales.current = { direccion, barrio };
+  }, [direccion, barrio]);
+
+  /** Llena Dirección y Barrio con lo que OpenStreetMap conoce del punto, sin reemplazar lo escrito. */
+  const autocompletarDesdePin = async (lat: number, lng: number) => {
+    const numero = ++consultaPin.current; // si el pin se mueve otra vez, solo cuenta la última consulta
+    setBuscandoDireccionPin(true);
+    let s: DireccionSugerida;
+    try {
+      s = await api.geocodificarInversa(lat, lng);
+    } catch {
+      if (numero === consultaPin.current) setBuscandoDireccionPin(false);
+      return;
+    }
+    if (numero !== consultaPin.current) return;
+    setBuscandoDireccionPin(false);
+
+    const actuales = valoresActuales.current;
+    const llenados: string[] = [];
+    if (s.direccion && (!actuales.direccion.trim() || direccionDelMapa.current)) {
+      setDireccion(s.direccion);
+      direccionDelMapa.current = true;
+      limpiarError('direccion');
+      llenados.push('la dirección');
+    }
+    if (s.barrio && (!actuales.barrio.trim() || barrioDelMapa.current)) {
+      setBarrio(s.barrio);
+      barrioDelMapa.current = true;
+      limpiarError('barrio');
+      llenados.push('el barrio');
+    }
+    if (llenados.length === 0) return;
+    const completado = `Se completó ${llenados.join(' y ')} según la ubicación del pin.`;
+    setAvisoUbicacion(
+      direccionDelMapa.current && !s.incluyeNumero
+        ? `${completado} Agrega el número de la casa a la dirección, por ejemplo: ${s.direccion} # 15-30.`
+        : `${completado} Revisa que sea correcto.`,
+    );
+  };
+
   function llenar(p: PublicacionDetalle) {
     setTipoOperacion(p.tipoOperacion);
     setTipoInmueble(p.tipoInmueble);
@@ -117,6 +182,7 @@ export function FormularioPublicacion({
     setDescripcion(p.descripcion ?? '');
     setContactoNombre(p.contactoNombre);
     setContactoTelefono(p.contactoTelefono);
+    setContactoEmail(p.contactoEmail ?? '');
     setFotosExistentes(p.fotos);
     setUbicacion({ lat: p.latitud, lng: p.longitud });
   }
@@ -237,6 +303,9 @@ export function FormularioPublicacion({
     else if (!celularValido(contactoTelefono)) {
       e.contactoTelefono = 'Escribe un celular de 10 dígitos que empiece por 3, por ejemplo 3001234567.';
     }
+    if (contactoEmail.trim() && !correoValido(contactoEmail)) {
+      e.contactoEmail = 'Escribe un correo válido, por ejemplo nombre@correo.com.';
+    }
     if (!ubicacion) e.ubicacion = 'Ubica el inmueble en el mapa.';
     return e;
   }
@@ -256,6 +325,7 @@ export function FormularioPublicacion({
       precio: Number(precio),
       contactoNombre: contactoNombre.trim(),
       contactoTelefono: normalizarCelular(contactoTelefono),
+      contactoEmail: contactoEmail.trim() || null,
       barrio: barrio.trim(),
       direccion: direccion.trim(),
       nombreConjunto: conjunto.trim() || null,
@@ -352,7 +422,7 @@ export function FormularioPublicacion({
         {/* 2. Ubicación */}
         <Panel>
           <Subtitulo>Ubicación</Subtitulo>
-          <Campo etiqueta="Barrio" value={barrio} onChangeText={cambiar('barrio', setBarrio)} error={error_('barrio')} />
+          <Campo etiqueta="Barrio" value={barrio} onChangeText={alCambiarBarrio} error={error_('barrio')} />
           <Campo
             etiqueta="Conjunto o edificio"
             opcional
@@ -363,7 +433,7 @@ export function FormularioPublicacion({
           <Campo
             etiqueta="Dirección"
             value={direccion}
-            onChangeText={cambiar('direccion', setDireccion)}
+            onChangeText={alCambiarDireccion}
             placeholder="Ejemplo: Calle 21 # 15-30"
             returnKeyType="search"
             onSubmitEditing={buscarDireccion}
@@ -393,7 +463,10 @@ export function FormularioPublicacion({
           {avisoUbicacion && <Alerta tipo="aviso">{avisoUbicacion}</Alerta>}
 
           <Text style={estilos.etiqueta}>Ubicación en el mapa</Text>
-          <TextoSuave>Busca la dirección o toca el mapa. Luego arrastra el pin hasta el punto exacto.</TextoSuave>
+          <TextoSuave>
+            Busca la dirección o toca el mapa. Luego arrastra el pin hasta el punto exacto. Si la dirección o el barrio
+            están vacíos, se completan solos al ubicar el pin.
+          </TextoSuave>
           <View
             onTouchStart={() => setScrollActivo(false)}
             onTouchEnd={() => setScrollActivo(true)}
@@ -402,9 +475,10 @@ export function FormularioPublicacion({
               ref={mapa}
               editable
               style={[estilos.mapa, error_('ubicacion') && estilos.mapaError]}
-              onUbicacion={(lat, lng) => {
+              onUbicacion={(lat, lng, deUsuario) => {
                 setUbicacion({ lat, lng });
                 limpiarError('ubicacion');
+                if (deUsuario) autocompletarDesdePin(lat, lng);
               }}
               onFueraDeZona={() =>
                 setAvisoUbicacion('Esa ubicación está fuera de Armenia. Solo se pueden publicar inmuebles de Armenia.')
@@ -414,7 +488,12 @@ export function FormularioPublicacion({
           {error_('ubicacion') ? (
             <Text style={estilos.textoError}>{error_('ubicacion')}</Text>
           ) : (
-            ubicacion && <Text style={estilos.textoExito}>Ubicación marcada.</Text>
+            ubicacion &&
+            (buscandoDireccionPin ? (
+              <TextoSuave>Buscando la dirección de ese punto...</TextoSuave>
+            ) : (
+              <Text style={estilos.textoExito}>Ubicación marcada.</Text>
+            ))
           )}
 
           <Campo
@@ -540,6 +619,27 @@ export function FormularioPublicacion({
             keyboardType="phone-pad"
             error={error_('contactoTelefono')}
           />
+          <Campo
+            etiqueta="Correo electrónico"
+            opcional
+            value={contactoEmail}
+            onChangeText={cambiar('contactoEmail', setContactoEmail)}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            placeholder="Ejemplo: nombre@correo.com"
+            ayuda="Si lo escribes, aparecerá en la publicación para que te contacten también por correo."
+            error={error_('contactoEmail')}
+          />
+          {usuario && contactoEmail.trim() !== usuario.email && (
+            <Boton
+              titulo="Usar el correo de mi cuenta"
+              variante="secundario"
+              pequeno
+              style={estilos.alinearInicio}
+              onPress={() => cambiar('contactoEmail', setContactoEmail)(usuario.email)}
+            />
+          )}
         </Panel>
 
         {error && <Alerta tipo="error">{error}</Alerta>}
@@ -553,6 +653,7 @@ const estilos = StyleSheet.create({
   flex: { flex: 1 },
   contenido: { padding: 16, gap: 16, paddingBottom: 40 },
   etiqueta: { fontSize: 15, fontWeight: '600', color: colores.texto },
+  alinearInicio: { alignSelf: 'flex-start' },
   mapa: { height: 300, borderRadius: radioPequeno, borderWidth: 1, borderColor: colores.borde },
   mapaError: { borderColor: colores.error, borderWidth: 2 },
   textoError: { fontSize: 13, color: colores.error },

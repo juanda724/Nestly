@@ -1,7 +1,5 @@
 .pagina-mapa {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 1rem;
+  padding: 1rem 1.5rem 3rem;
 }
 
 .pagina-mapa__encabezado {
@@ -23,48 +21,59 @@
   gap: 0.5rem;
 }
 
-.pagina-mapa__cuerpo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 420px;
-  gap: 1rem;
-  height: calc(100vh - var(--alto-barra) - 9rem);
-  min-height: 480px;
-}
-
+/* Mapa a todo el ancho de la ventana */
 .pagina-mapa__mapa {
-  height: 100%;
+  height: clamp(380px, 62vh, 720px);
   border-radius: var(--radio);
   border: 1px solid var(--borde);
   overflow: hidden;
   z-index: 0;
+  /* Al usar "Ver en el mapa" desde la lista, el mapa no queda debajo de la barra superior */
+  scroll-margin-top: calc(var(--alto-barra) + 1rem);
 }
 
 .pagina-mapa__lista {
-  display: grid;
-  align-content: start;
-  gap: 0.75rem;
-  overflow-y: auto;
-  padding-right: 0.25rem;
+  margin-top: 1.5rem;
 }
 
 .lista__conteo {
-  margin: 0;
-  font-weight: 600;
-  color: var(--texto-suave);
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
 }
 
-@media (max-width: 900px) {
-  .pagina-mapa__cuerpo {
-    grid-template-columns: 1fr;
-    height: auto;
+/* Tarjetas en cuadrícula, con la foto arriba */
+.cuadricula {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.cuadricula .vacio {
+  grid-column: 1 / -1;
+}
+
+.tarjeta {
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.tarjeta__foto {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+
+.tarjeta__acciones .boton {
+  flex: 1;
+}
+
+@media (max-width: 600px) {
+  .pagina-mapa {
+    padding: 0.75rem 0.75rem 2rem;
   }
 
   .pagina-mapa__mapa {
     height: 55vh;
     min-height: 320px;
-  }
-
-  .pagina-mapa__lista {
-    overflow: visible;
   }
 }

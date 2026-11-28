@@ -111,6 +111,10 @@ public class DatosDemo implements ApplicationRunner {
             p.setPrecio(e.precio());
             p.setContactoNombre(demo.getNombre());
             p.setContactoTelefono(demo.getTelefono());
+            // Algunas publicaciones comparten correo y otras no, como pasaría con usuarios reales
+            if (e.operacion() == TipoOperacion.VENTA) {
+                p.setContactoEmail(demo.getEmail());
+            }
             p.setBarrio(e.barrio());
             p.setDireccion(e.direccion());
             p.setNombreConjunto(e.conjunto());

@@ -1,6 +1,6 @@
 <header class="barra">
   <div class="barra__contenido">
-    <a routerLink="/" class="marca" (click)="cerrarMenu()">
+    <a routerLink="/" class="marca">
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
         <rect width="32" height="32" rx="8" fill="#0f766e" />
         <path d="M7 15.5 16 8l9 7.5V25a1 1 0 0 1-1 1h-5.5v-6h-5v6H8a1 1 0 0 1-1-1z" fill="#ffffff" />
@@ -8,44 +8,16 @@
       <span>Nestly</span>
     </a>
 
-    <button
-      type="button"
-      class="barra__menu"
-      aria-controls="navegacion"
-      [attr.aria-expanded]="menuAbierto()"
-      (click)="menuAbierto.set(!menuAbierto())"
-    >
-      {{ menuAbierto() ? 'Cerrar' : 'Menú' }}
-    </button>
-
-    <nav id="navegacion" class="nav" [class.nav--abierta]="menuAbierto()" aria-label="Navegación principal">
-      <a
-        routerLink="/"
-        routerLinkActive="nav__enlace--activo"
-        [routerLinkActiveOptions]="{ exact: true }"
-        class="nav__enlace"
-        (click)="cerrarMenu()"
-        >Mapa</a
-      >
-      @if (sesion.autenticado()) {
-        <a
-          routerLink="/mis-publicaciones"
-          routerLinkActive="nav__enlace--activo"
-          class="nav__enlace"
-          (click)="cerrarMenu()"
-          >Mis publicaciones</a
-        >
-        <a routerLink="/perfil" routerLinkActive="nav__enlace--activo" class="nav__enlace" (click)="cerrarMenu()"
-          >Mi perfil</a
-        >
-        <button type="button" class="nav__enlace nav__salir" (click)="salir()">Salir</button>
-      } @else {
-        <a routerLink="/ingresar" routerLinkActive="nav__enlace--activo" class="nav__enlace" (click)="cerrarMenu()"
-          >Ingresar</a
-        >
-      }
-      <a routerLink="/publicar" class="boton boton--primario" (click)="cerrarMenu()">Publicar inmueble</a>
-    </nav>
+    <div class="barra__acciones">
+      <!-- Sin sesión, la ruta pide ingresar y luego regresa al formulario -->
+      <a routerLink="/publicar" class="boton boton--primario boton-publicar">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+        Publicar<span class="boton-publicar__extra">inmueble</span>
+      </a>
+      <app-menu-usuario />
+    </div>
   </div>
 </header>
 

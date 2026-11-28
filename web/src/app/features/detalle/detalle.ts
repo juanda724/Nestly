@@ -22,6 +22,7 @@ import { SesionService } from '../../core/sesion.service';
 import {
   ETIQUETA_INMUEBLE,
   ETIQUETA_OPERACION,
+  enlaceCorreo,
   enlaceWhatsapp,
   precio,
   urlFoto,
@@ -60,6 +61,7 @@ export class Detalle {
   protected readonly precio = precio;
   protected readonly urlFoto = urlFoto;
   protected readonly enlaceWhatsapp = enlaceWhatsapp;
+  protected readonly enlaceCorreo = enlaceCorreo;
 
   private mapa?: L.Map;
 

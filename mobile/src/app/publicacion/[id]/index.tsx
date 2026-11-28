@@ -17,7 +17,7 @@ import { MapaLeaflet } from '@/components/mapa/mapa-leaflet';
 import { Alerta, Boton, Cargando, EtiquetaOperacion, Panel, Subtitulo, TextoSuave } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
-import { ETIQUETA_INMUEBLE, enlaceWhatsapp, fechaLarga, precio, urlFoto } from '@/lib/formato';
+import { ETIQUETA_INMUEBLE, enlaceCorreo, enlaceWhatsapp, fechaLarga, precio, urlFoto } from '@/lib/formato';
 import { PublicacionDetalle } from '@/lib/modelos';
 import { useSesion } from '@/lib/sesion';
 import { COLOR_OPERACION, colores, radioPequeno } from '@/lib/tema';
@@ -65,6 +65,7 @@ export default function PantallaDetalle() {
   const puedeModificar = sesion.puedeModificar(p.propietarioId);
   const verbo = p.tipoOperacion === 'ARRIENDO' ? 'arrendó' : 'vendió';
   const anchoFoto = Math.min(width, 900);
+  const correo = enlaceCorreo(p);
 
   const alDeslizar = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setFoto(Math.round(e.nativeEvent.contentOffset.x / anchoFoto));
@@ -174,6 +175,12 @@ export default function PantallaDetalle() {
           <Text style={estilos.contacto}>{p.contactoNombre}</Text>
           <Boton titulo="Escribir por WhatsApp" variante="whatsapp" onPress={() => Linking.openURL(enlaceWhatsapp(p))} />
           <TextoSuave>Se abrirá WhatsApp con un mensaje listo para enviar.</TextoSuave>
+          {correo && (
+            <>
+              <Boton titulo="Enviar un correo" variante="secundario" onPress={() => Linking.openURL(correo)} />
+              <Text style={estilos.correo}>{p.contactoEmail}</Text>
+            </>
+          )}
           <Text style={estilos.fecha}>Publicado el {fechaLarga(p.creadoEn)}</Text>
         </Panel>
 
@@ -245,5 +252,6 @@ const estilos = StyleSheet.create({
   descripcion: { fontSize: 15, lineHeight: 22, color: colores.texto },
   contacto: { fontSize: 17, fontWeight: '600', color: colores.texto },
   fecha: { fontSize: 13, color: colores.textoSuave },
+  correo: { fontSize: 14, color: colores.textoSuave, textAlign: 'center' },
   mapa: { height: 240, borderRadius: radioPequeno },
 });

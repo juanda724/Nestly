@@ -34,8 +34,19 @@ import org.springframework.web.context.WebApplicationContext;
 @ActiveProfiles("test")
 class NestlyApiTest {
 
-    /** Cabecera mínima de un PNG: suficiente para que se reconozca como imagen. */
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+    /** PNG real y pequeño (40 x 30 px), generado al cargar la prueba. */
+    private static final byte[] PNG = pngDePrueba();
+
+    private static byte[] pngDePrueba() {
+        try {
+            var imagen = new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            var salida = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(imagen, "png", salida);
+            return salida.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
 
     @Autowired
     WebApplicationContext contexto;
@@ -152,6 +163,36 @@ class NestlyApiTest {
     }
 
     @Test
+    void elCorreoDeContactoEsOpcionalYSeValida() throws Exception {
+        String token = registrar(correoAleatorio());
+        String base = publicacionJson("VENTA", 4.5339, -75.6811, "null");
+        String conCorreo = base.replace("\"barrio\"", "\"contactoEmail\": \"  Ana.Gomez@Correo.com \", \"barrio\"");
+        String correoInvalido = base.replace("\"barrio\"", "\"contactoEmail\": \"no-es-un-correo\", \"barrio\"");
+        String correoVacio = base.replace("\"barrio\"", "\"contactoEmail\": \"\", \"barrio\"");
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(conCorreo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contactoEmail").value("ana.gomez@correo.com"));
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(correoInvalido))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.contactoEmail").value("El correo no es válido"));
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(correoVacio))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contactoEmail").doesNotExist());
+
+        // Sin el campo también funciona (clientes anteriores)
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(base))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contactoEmail").doesNotExist());
+    }
+
+    @Test
     void ubicacionFueraDeArmeniaSeRechaza() throws Exception {
         String token = registrar(correoAleatorio());
         // Coordenadas de Bogotá
@@ -184,10 +225,26 @@ class NestlyApiTest {
                 .andExpect(status().isNoContent());
     }
 
+    // ---------- Geocodificación ----------
+
+    @Test
+    void laDireccionDelPinRequiereSesionYUbicacionEnArmenia() throws Exception {
+        mvc.perform(get("/api/geocodificacion/inversa").param("latitud", "4.54").param("longitud", "-75.67"))
+                .andExpect(status().isUnauthorized());
+
+        String token = registrar(correoAleatorio());
+        // Bogotá: se rechaza antes de consultar OpenStreetMap
+        mvc.perform(get("/api/geocodificacion/inversa")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .param("latitud", "4.7110").param("longitud", "-74.0721"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La ubicación debe estar dentro de Armenia, Quindío"));
+    }
+
     // ---------- Fotos ----------
 
     @Test
-    void fotosValidasMaximoSeisYSoloImagenes() throws Exception {
+    void fotosValidasMaximoOchoYSoloImagenes() throws Exception {
         String token = registrar(correoAleatorio());
         Integer id = crearPublicacion(token);
 
@@ -196,26 +253,27 @@ class NestlyApiTest {
                         "no soy una imagen".getBytes())))
                 .andExpect(status().isBadRequest());
 
-        // Subir 6 fotos
-        MockMultipartFile[] seis = new MockMultipartFile[6];
-        for (int i = 0; i < 6; i++) {
-            seis[i] = new MockMultipartFile("fotos", "foto" + i + ".png", "image/png", PNG);
+        // Subir 8 fotos
+        MockMultipartFile[] ocho = new MockMultipartFile[8];
+        for (int i = 0; i < 8; i++) {
+            ocho[i] = new MockMultipartFile("fotos", "foto" + i + ".png", "image/png", PNG);
         }
-        String respuesta = mvc.perform(subirFotos(id, token, seis))
+        String respuesta = mvc.perform(subirFotos(id, token, ocho))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$", hasSize(6)))
+                .andExpect(jsonPath("$", hasSize(8)))
                 .andExpect(jsonPath("$[0].url", startsWith("/api/fotos/")))
                 .andReturn().getResponse().getContentAsString();
 
-        // La séptima no cabe
+        // La novena no cabe
         mvc.perform(subirFotos(id, token, new MockMultipartFile("fotos", "extra.png", "image/png", PNG)))
                 .andExpect(status().isBadRequest());
 
-        // La foto se puede ver sin sesión y es la portada en el mapa
+        // La foto se puede ver sin sesión, se guardó como JPG y es la portada en el mapa
         String url = JsonPath.read(respuesta, "$[0].url");
+        org.assertj.core.api.Assertions.assertThat(url).endsWith(".jpg");
         mvc.perform(get(url))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/png"));
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/jpeg"));
         mvc.perform(get("/api/publicaciones").param("tipo", "ARRIENDO"))
                 .andExpect(jsonPath("$[?(@.id == " + id + ")].fotoPortada").value(hasItem(url)));
 

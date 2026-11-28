@@ -107,7 +107,7 @@ La aplicación se abre en el celular con **Expo Go**, escaneando el código QR q
 - Mapa de Armenia con pines azules (arriendo) y rojos (venta), filtro por tipo y lista sincronizada con el mapa.
 - Detalle del inmueble con galería de fotos, características, ubicación y botón de contacto por WhatsApp con un mensaje predefinido.
 - Registro e inicio de sesión con correo y contraseña o con Google. La consulta y el contacto no requieren cuenta.
-- Formulario de publicación con búsqueda de dirección, pin arrastrable, carga de hasta 6 fotos y contacto precargado desde el perfil.
+- Formulario de publicación con búsqueda de dirección, pin arrastrable, carga de hasta 8 fotos y contacto precargado desde el perfil. El correo de contacto es opcional.
 - Gestión de publicaciones propias: edición y retiro cuando el inmueble se arrienda o se vende.
 - Moderación: el administrador puede eliminar cualquier publicación desde su página de detalle.
 
@@ -142,7 +142,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 | POST   | `/api/publicaciones`                     | Autenticado            | Creación de una publicación |
 | PUT    | `/api/publicaciones/{id}`                | Propietario            | Edición de una publicación |
 | DELETE | `/api/publicaciones/{id}`                | Propietario o administrador | Retiro de una publicación (inmueble ya arrendado o vendido) |
-| POST   | `/api/publicaciones/{id}/fotos`          | Propietario            | Carga de fotos (campo `fotos`; máximo 6, formatos JPG, PNG o WEBP, 8 MB cada una) |
+| POST   | `/api/publicaciones/{id}/fotos`          | Propietario            | Carga de fotos (campo `fotos`; máximo 8, formatos JPG, PNG o WEBP, 8 MB cada una; se guardan reducidas en JPG) |
 | DELETE | `/api/publicaciones/{id}/fotos/{fotoId}` | Propietario o administrador | Eliminación de una foto |
 | GET    | `/api/fotos/{archivo}`                   | Público                | Descarga de una foto |
 | GET    | `/api/geocodificacion?direccion=...`     | Autenticado            | Búsqueda de una dirección para ubicar el inmueble en el mapa |
@@ -155,6 +155,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 - **Contacto por publicación.** El nombre y el celular de contacto se almacenan en cada publicación. El formulario los precarga desde el perfil y permite modificarlos.
 - **Celulares.** Se aceptan números colombianos de 10 dígitos que inician con 3. El contacto se realiza mediante enlaces `https://wa.me/57<celular>`.
 - **Precios.** Se expresan en pesos colombianos, sin decimales. En arriendo corresponden al valor mensual.
+- **Fotos.** Hasta 8 por publicación. Al guardarlas, la API las reduce a un lado mayor de 1600 px en JPG (calidad 82 %), respetando la orientación EXIF de los celulares. Una foto de 4 a 8 MB queda en unos cientos de KB, lo que acelera la carga y ahorra datos móviles. Las zonas transparentes de los PNG quedan blancas y se rechazan imágenes de más de 50 megapíxeles.
 
 ## Inicio de sesión con Google
 

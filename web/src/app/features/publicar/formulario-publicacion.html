@@ -114,11 +114,14 @@
       <div class="campo" [class.campo--invalido]="errorUbicacion()">
         <span class="campo__titulo">Ubicación en el mapa</span>
         <p class="campo__ayuda">
-          Busca la dirección o haz clic en el mapa. Luego arrastra el pin hasta el punto exacto del inmueble.
+          Busca la dirección o haz clic en el mapa. Luego arrastra el pin hasta el punto exacto del inmueble. Si la
+          dirección o el barrio están vacíos, se completan solos al ubicar el pin.
         </p>
         <div class="mapa-formulario" #mapa role="region" aria-label="Mapa para ubicar el inmueble"></div>
         @if (errorUbicacion(); as m) {
           <p class="campo__error">{{ m }}</p>
+        } @else if (buscandoDireccionPin()) {
+          <p class="campo__ayuda">Buscando la dirección de ese punto...</p>
         } @else if (ubicacion()) {
           <p class="campo__ayuda ubicacion-lista">Ubicación marcada.</p>
         }
@@ -263,6 +266,26 @@
             <p class="campo__error">{{ m }}</p>
           }
         </div>
+      </div>
+
+      <div class="campo" [class.campo--invalido]="errorDe('contactoEmail')">
+        <label for="contacto-email">Correo electrónico <span class="campo__opcional">(opcional)</span></label>
+        <input
+          id="contacto-email"
+          type="email"
+          formControlName="contactoEmail"
+          autocomplete="email"
+          placeholder="Ejemplo: nombre@correo.com"
+        />
+        <p class="campo__ayuda">
+          Si lo escribes, aparecerá en la publicación para que te contacten también por correo.
+          @if (correoCuenta && form.controls.contactoEmail.value !== correoCuenta) {
+            <button type="button" class="enlace" (click)="usarCorreoCuenta()">Usar el correo de mi cuenta</button>
+          }
+        </p>
+        @if (errorDe('contactoEmail'); as m) {
+          <p class="campo__error">{{ m }}</p>
+        }
       </div>
     </fieldset>
 

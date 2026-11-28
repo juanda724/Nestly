@@ -119,6 +119,10 @@
             Escribir por WhatsApp
           </a>
           <p class="campo__ayuda">Se abrirá WhatsApp con un mensaje listo para enviar.</p>
+          @if (enlaceCorreo(p); as correo) {
+            <a class="boton boton--secundario boton--bloque contacto__correo" [href]="correo">Enviar un correo</a>
+            <p class="campo__ayuda contacto__direccion-correo">{{ p.contactoEmail }}</p>
+          }
           <p class="texto-suave contacto__fecha">Publicado el {{ p.creadoEn | date: 'longDate' }}</p>
         </section>
 

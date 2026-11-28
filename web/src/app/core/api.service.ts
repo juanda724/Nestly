@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_URL } from './config';
 import {
+  DireccionSugerida,
   Foto,
   PerfilRequest,
   PublicacionDetalle,
@@ -57,6 +58,11 @@ export class ApiService {
   geocodificar(direccion: string): Observable<ResultadoGeocodificacion[]> {
     const params = new HttpParams().set('direccion', direccion);
     return this.http.get<ResultadoGeocodificacion[]>(`${API_URL}/api/geocodificacion`, { params });
+  }
+
+  geocodificarInversa(latitud: number, longitud: number): Observable<DireccionSugerida> {
+    const params = new HttpParams().set('latitud', latitud).set('longitud', longitud);
+    return this.http.get<DireccionSugerida>(`${API_URL}/api/geocodificacion/inversa`, { params });
   }
 
   actualizarPerfil(datos: PerfilRequest): Observable<Usuario> {

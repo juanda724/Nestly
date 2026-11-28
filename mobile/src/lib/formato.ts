@@ -53,6 +53,36 @@ export function enlaceWhatsapp(p: PublicacionDetalle): string {
   return `https://wa.me/57${p.contactoTelefono}?text=${encodeURIComponent(texto)}`;
 }
 
+/** Enlace "mailto:" con el asunto ya escrito, o null si el dueño no compartió su correo. */
+export function enlaceCorreo(p: PublicacionDetalle): string | null {
+  if (!p.contactoEmail) {
+    return null;
+  }
+  const inmueble = ETIQUETA_INMUEBLE[p.tipoInmueble].toLowerCase();
+  const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
+  const asunto = `Nestly: ${inmueble} ${operacion} en ${p.barrio}`;
+  const cuerpo =
+    `Hola ${p.contactoNombre}, vi en Nestly el ${inmueble} ${operacion} ` +
+    `del barrio ${p.barrio} (${precio(p.precio, p.tipoOperacion)}). ¿Sigue disponible?`;
+  return `mailto:${p.contactoEmail}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+}
+
+/** Validación sencilla de formato de correo. */
+export function correoValido(valor: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor.trim());
+}
+
+/** "Laura Restrepo" → "LR"; "Ana" → "A". */
+export function iniciales(nombre: string): string {
+  const palabras = nombre.trim().split(/\s+/).filter(Boolean);
+  if (palabras.length === 0) {
+    return '?';
+  }
+  const primera = palabras[0][0];
+  const ultima = palabras.length > 1 ? palabras[palabras.length - 1][0] : '';
+  return (primera + ultima).toUpperCase();
+}
+
 /** Deja solo los dígitos de un celular y quita el indicativo 57 si lo escribieron. */
 export function normalizarCelular(valor: string | null | undefined): string {
   const digitos = (valor ?? '').replace(/\D/g, '');

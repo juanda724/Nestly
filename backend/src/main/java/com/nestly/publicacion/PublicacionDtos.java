@@ -9,6 +9,7 @@ import com.nestly.foto.Foto;
 import com.nestly.publicacion.Publicacion.TipoInmueble;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -43,6 +44,10 @@ public final class PublicacionDtos {
             @NotBlank(message = "El celular de contacto es obligatorio")
             @Pattern(regexp = Validaciones.CELULAR, message = Validaciones.CELULAR_MENSAJE)
             String contactoTelefono,
+
+            @Email(message = "El correo no es válido")
+            @Size(max = 160, message = "Máximo 160 caracteres")
+            String contactoEmail,
 
             @NotBlank(message = "El barrio es obligatorio")
             @Size(max = 120, message = "Máximo 120 caracteres")
@@ -83,6 +88,11 @@ public final class PublicacionDtos {
 
             @NotNull(message = "Ubica el inmueble en el mapa")
             Double longitud) {
+
+        /** Los espacios alrededor del correo (frecuentes al copiar y pegar) se quitan antes de validar. */
+        public PublicacionRequest {
+            contactoEmail = contactoEmail == null ? null : contactoEmail.trim();
+        }
 
         /** En arriendo es obligatorio decir si los servicios públicos están incluidos. */
         @JsonIgnore
@@ -130,6 +140,7 @@ public final class PublicacionDtos {
             Long precio,
             String contactoNombre,
             String contactoTelefono,
+            String contactoEmail,
             String barrio,
             String direccion,
             String nombreConjunto,
@@ -148,7 +159,7 @@ public final class PublicacionDtos {
         public static PublicacionDetalle de(Publicacion p) {
             return new PublicacionDetalle(p.getId(), p.getPropietario().getId(),
                     p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
-                    p.getContactoNombre(), p.getContactoTelefono(), p.getBarrio(), p.getDireccion(),
+                    p.getContactoNombre(), p.getContactoTelefono(), p.getContactoEmail(), p.getBarrio(), p.getDireccion(),
                     p.getNombreConjunto(), p.getPiso(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
                     p.getServiciosIncluidos(), p.getDescripcion(), p.getLatitud(), p.getLongitud(),
                     p.getFotos().stream().map(FotoResponse::de).toList(),

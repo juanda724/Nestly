@@ -107,6 +107,8 @@ public class PublicacionService {
         p.setPrecio(req.precio());
         p.setContactoNombre(req.contactoNombre().trim());
         p.setContactoTelefono(req.contactoTelefono());
+        String email = textoOpcional(req.contactoEmail());
+        p.setContactoEmail(email == null ? null : email.toLowerCase());
         p.setBarrio(req.barrio().trim());
         p.setDireccion(req.direccion().trim());
         p.setNombreConjunto(textoOpcional(req.nombreConjunto()));

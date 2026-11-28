@@ -52,12 +52,16 @@ La versión web sirve para revisar pantallas y flujos rápidamente; el mapa se m
 ```
 src/
 ├── app/                        Pantallas (Expo Router)
-│   ├── (tabs)/                 Pestañas: Mapa, Publicar, Mis avisos, Perfil
+│   ├── index.tsx               Pantalla principal: mapa y lista de inmuebles
+│   ├── publicar.tsx            Formulario para publicar
+│   ├── mis-publicaciones.tsx   Publicaciones del usuario
+│   ├── perfil.tsx              Datos del usuario
 │   ├── publicacion/[id]/       Detalle y edición de una publicación
 │   ├── ingresar.tsx            Inicio de sesión
 │   └── registro.tsx            Registro
 ├── components/
 │   ├── mapa/                   Mapa Leaflet (WebView en celular, iframe en web) y su puente de mensajes
+│   ├── menu-usuario.tsx        Círculo con las iniciales y menú de cuenta (en la parte superior derecha)
 │   ├── formulario-publicacion.tsx
 │   ├── tarjeta-publicacion.tsx
 │   └── ui.tsx                  Botones, campos, opciones, alertas y paneles
