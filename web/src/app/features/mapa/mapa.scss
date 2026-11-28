@@ -1,0 +1,70 @@
+.pagina-mapa {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.pagina-mapa__encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.pagina-mapa__encabezado p {
+  margin: 0;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pagina-mapa__cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 1rem;
+  height: calc(100vh - var(--alto-barra) - 9rem);
+  min-height: 480px;
+}
+
+.pagina-mapa__mapa {
+  height: 100%;
+  border-radius: var(--radio);
+  border: 1px solid var(--borde);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.pagina-mapa__lista {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.lista__conteo {
+  margin: 0;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+
+@media (max-width: 900px) {
+  .pagina-mapa__cuerpo {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .pagina-mapa__mapa {
+    height: 55vh;
+    min-height: 320px;
+  }
+
+  .pagina-mapa__lista {
+    overflow: visible;
+  }
+}

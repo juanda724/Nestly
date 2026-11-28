@@ -1,0 +1,441 @@
+import { Location } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import * as L from 'leaflet';
+
+import { ApiService } from '../../core/api.service';
+import { leerError } from '../../core/errores';
+import {
+  Foto,
+  PublicacionDetalle,
+  PublicacionRequest,
+  ResultadoGeocodificacion,
+  TipoInmueble,
+  TipoOperacion,
+} from '../../core/modelos';
+import { SesionService } from '../../core/sesion.service';
+import { ETIQUETA_INMUEBLE, normalizarCelular, pesos, urlFoto } from '../../shared/formato';
+import { LIMITES_ARMENIA, crearMapa, iconoPin } from '../../shared/mapa-base';
+import { mensajeError, validadorCelular } from '../../shared/validacion';
+
+const MAX_FOTOS = 6;
+const MAX_BYTES_FOTO = 8 * 1024 * 1024;
+const TIPOS_FOTO = ['image/jpeg', 'image/png', 'image/webp'];
+
+interface FotoNueva {
+  archivo: File;
+  vista: string;
+}
+
+type Campo =
+  | 'tipoOperacion'
+  | 'tipoInmueble'
+  | 'precio'
+  | 'barrio'
+  | 'direccion'
+  | 'nombreConjunto'
+  | 'piso'
+  | 'habitaciones'
+  | 'banos'
+  | 'metrosCuadrados'
+  | 'serviciosIncluidos'
+  | 'descripcion'
+  | 'contactoNombre'
+  | 'contactoTelefono';
+
+/** Formulario para crear (ruta /publicar) o editar (ruta /publicaciones/:id/editar) una publicación. */
+@Component({
+  selector: 'app-formulario-publicacion',
+  imports: [ReactiveFormsModule, RouterLink],
+  templateUrl: './formulario-publicacion.html',
+  styleUrl: './formulario-publicacion.scss',
+})
+export class FormularioPublicacion {
+  /** Parámetro :id de la ruta; solo existe al editar. */
+  readonly id = input<string>();
+
+  private readonly api = inject(ApiService);
+  private readonly sesion = inject(SesionService);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly contenedorMapa = viewChild.required<ElementRef<HTMLDivElement>>('mapa');
+
+  private readonly fb = inject(NonNullableFormBuilder);
+  protected readonly form = this.fb.group({
+    tipoOperacion: this.fb.control<TipoOperacion>('ARRIENDO', Validators.required),
+    tipoInmueble: this.fb.control<TipoInmueble>('APARTAMENTO', Validators.required),
+    precio: this.fb.control<number | null>(null, [
+      Validators.required,
+      Validators.min(1),
+      Validators.max(100_000_000_000),
+    ]),
+    barrio: ['', [Validators.required, Validators.maxLength(120)]],
+    direccion: ['', [Validators.required, Validators.maxLength(200)]],
+    nombreConjunto: ['', Validators.maxLength(120)],
+    piso: this.fb.control<number | null>(null, [Validators.min(1), Validators.max(60)]),
+    habitaciones: this.fb.control<number | null>(null, [
+      Validators.required,
+      Validators.min(0),
+      Validators.max(30),
+    ]),
+    banos: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(20)]),
+    metrosCuadrados: this.fb.control<number | null>(null, [Validators.min(1), Validators.max(100_000)]),
+    serviciosIncluidos: this.fb.control<boolean | null>(null, Validators.required),
+    descripcion: ['', Validators.maxLength(2000)],
+    contactoNombre: [this.sesion.usuario()?.nombre ?? '', [Validators.required, Validators.maxLength(120)]],
+    contactoTelefono: [this.sesion.usuario()?.telefono ?? '', [Validators.required, validadorCelular]],
+  });
+
+  protected readonly tipoOperacion = toSignal(this.form.controls.tipoOperacion.valueChanges, {
+    initialValue: this.form.controls.tipoOperacion.value,
+  });
+  protected readonly precioEscrito = toSignal(this.form.controls.precio.valueChanges, { initialValue: null });
+  protected readonly largoDescripcion = toSignal(this.form.controls.descripcion.valueChanges, {
+    initialValue: '',
+  });
+
+  /** Id de la publicación que se está editando (también se fija tras crearla). */
+  protected readonly idEdicion = signal<number | null>(null);
+  protected readonly cargando = signal(false);
+  protected readonly enviando = signal(false);
+  protected readonly intentoEnviar = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly erroresServidor = signal<Record<string, string>>({});
+
+  protected readonly ubicacion = signal<L.LatLng | null>(null);
+  protected readonly buscando = signal(false);
+  protected readonly resultados = signal<ResultadoGeocodificacion[]>([]);
+  protected readonly avisoUbicacion = signal<string | null>(null);
+
+  protected readonly fotosExistentes = signal<Foto[]>([]);
+  protected readonly fotosNuevas = signal<FotoNueva[]>([]);
+  protected readonly avisoFotos = signal<string | null>(null);
+  protected readonly totalFotos = computed(() => this.fotosExistentes().length + this.fotosNuevas().length);
+  protected readonly maxFotos = MAX_FOTOS;
+
+  protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
+  protected readonly tiposInmueble = Object.keys(ETIQUETA_INMUEBLE) as TipoInmueble[];
+  protected readonly pesos = pesos;
+  protected readonly urlFoto = urlFoto;
+
+  private mapa?: L.Map;
+  private marcador?: L.Marker;
+
+  constructor() {
+    // "Servicios incluidos" solo se pregunta en arriendo
+    this.form.controls.tipoOperacion.valueChanges.pipe(takeUntilDestroyed()).subscribe((tipo) => {
+      const control = this.form.controls.serviciosIncluidos;
+      if (tipo === 'ARRIENDO') {
+        control.setValidators(Validators.required);
+      } else {
+        control.clearValidators();
+      }
+      control.updateValueAndValidity();
+    });
+
+    effect(() => {
+      const id = this.id();
+      if (id) {
+        untracked(() => this.cargarParaEditar(Number(id)));
+      }
+    });
+
+    afterNextRender(() => this.iniciarMapa());
+
+    inject(DestroyRef).onDestroy(() => {
+      this.mapa?.remove();
+      this.fotosNuevas().forEach((f) => URL.revokeObjectURL(f.vista));
+    });
+  }
+
+  protected errorDe(campo: Campo): string | null {
+    const servidor = this.erroresServidor()[campo === 'serviciosIncluidos' ? 'serviciosIncluidosValido' : campo];
+    return mensajeError(this.form.controls[campo], servidor ?? this.erroresServidor()[campo]);
+  }
+
+  protected errorUbicacion(): string | null {
+    if (this.ubicacion()) {
+      return null;
+    }
+    const servidor = this.erroresServidor()['latitud'] ?? this.erroresServidor()['longitud'];
+    if (servidor) {
+      return servidor;
+    }
+    return this.intentoEnviar() ? 'Ubica el inmueble en el mapa.' : null;
+  }
+
+  // ---------- Ubicación ----------
+
+  protected buscarDireccion(): void {
+    const direccion = this.form.controls.direccion.value.trim();
+    if (direccion.length < 3) {
+      this.form.controls.direccion.markAsTouched();
+      this.avisoUbicacion.set('Escribe la dirección antes de buscarla.');
+      return;
+    }
+    this.buscando.set(true);
+    this.avisoUbicacion.set(null);
+    this.resultados.set([]);
+    this.api.geocodificar(direccion).subscribe({
+      next: (lista) => {
+        this.buscando.set(false);
+        if (lista.length === 0) {
+          this.avisoUbicacion.set(
+            'No se encontró esa dirección. Haz clic en el mapa donde está el inmueble para poner el pin.',
+          );
+        } else if (lista.length === 1) {
+          this.elegirResultado(lista[0]);
+        } else {
+          this.resultados.set(lista);
+        }
+      },
+      error: (e) => {
+        this.buscando.set(false);
+        this.avisoUbicacion.set(leerError(e).mensaje);
+      },
+    });
+  }
+
+  protected elegirResultado(r: ResultadoGeocodificacion): void {
+    this.resultados.set([]);
+    this.ponerPin(L.latLng(r.latitud, r.longitud), true);
+    this.avisoUbicacion.set(
+      'La búsqueda ubica la calle, no siempre el número exacto. Arrastra el pin hasta el lugar correcto.',
+    );
+  }
+
+  private iniciarMapa(): void {
+    this.mapa = crearMapa(this.contenedorMapa().nativeElement, { scrollWheelZoom: false });
+    this.mapa.on('click', (e: L.LeafletMouseEvent) => this.ponerPin(e.latlng, false));
+    const actual = this.ubicacion();
+    if (actual) {
+      this.ponerPin(actual, true);
+    }
+  }
+
+  private ponerPin(posicion: L.LatLng, centrar: boolean): void {
+    if (!LIMITES_ARMENIA.contains(posicion)) {
+      this.avisoUbicacion.set('Esa ubicación está fuera de Armenia. Solo se pueden publicar inmuebles de Armenia.');
+      return;
+    }
+    this.ubicacion.set(posicion);
+    if (!this.mapa) {
+      return; // el mapa la pintará al crearse
+    }
+    if (this.marcador) {
+      this.marcador.setLatLng(posicion);
+    } else {
+      this.marcador = L.marker(posicion, {
+        icon: iconoPin('#0f766e', true),
+        draggable: true,
+        autoPan: true,
+        title: 'Ubicación del inmueble (se puede arrastrar)',
+      }).addTo(this.mapa);
+      this.marcador.on('dragend', () => {
+        const nueva = this.marcador!.getLatLng();
+        if (LIMITES_ARMENIA.contains(nueva)) {
+          this.ubicacion.set(nueva);
+          this.avisoUbicacion.set(null);
+        } else {
+          this.marcador!.setLatLng(this.ubicacion()!);
+          this.avisoUbicacion.set('El pin debe quedar dentro de Armenia.');
+        }
+      });
+    }
+    if (centrar) {
+      this.mapa.setView(posicion, 17);
+    }
+  }
+
+  // ---------- Fotos ----------
+
+  protected agregarFotos(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const archivos = Array.from(entrada.files ?? []);
+    entrada.value = ''; // permite volver a elegir el mismo archivo
+    const rechazadas: string[] = [];
+    const nuevas: FotoNueva[] = [];
+
+    for (const archivo of archivos) {
+      if (this.totalFotos() + nuevas.length >= MAX_FOTOS) {
+        rechazadas.push(`${archivo.name} (ya hay ${MAX_FOTOS} fotos)`);
+      } else if (!TIPOS_FOTO.includes(archivo.type)) {
+        rechazadas.push(`${archivo.name} (formato no permitido)`);
+      } else if (archivo.size > MAX_BYTES_FOTO) {
+        rechazadas.push(`${archivo.name} (pesa más de 8 MB)`);
+      } else {
+        nuevas.push({ archivo, vista: URL.createObjectURL(archivo) });
+      }
+    }
+    this.fotosNuevas.update((lista) => [...lista, ...nuevas]);
+    this.avisoFotos.set(rechazadas.length ? `No se agregaron: ${rechazadas.join(', ')}.` : null);
+  }
+
+  protected quitarFotoNueva(foto: FotoNueva): void {
+    URL.revokeObjectURL(foto.vista);
+    this.fotosNuevas.update((lista) => lista.filter((f) => f !== foto));
+  }
+
+  protected quitarFotoExistente(foto: Foto): void {
+    const id = this.idEdicion();
+    if (!id || !confirm('¿Eliminar esta foto? No se puede deshacer.')) {
+      return;
+    }
+    this.api.eliminarFoto(id, foto.id).subscribe({
+      next: () => this.fotosExistentes.update((lista) => lista.filter((f) => f.id !== foto.id)),
+      error: (e) => this.avisoFotos.set(leerError(e).mensaje),
+    });
+  }
+
+  // ---------- Guardar ----------
+
+  protected guardar(): void {
+    this.intentoEnviar.set(true);
+    this.erroresServidor.set({});
+    this.error.set(null);
+    this.form.markAllAsTouched();
+
+    const posicion = this.ubicacion();
+    if (this.form.invalid || !posicion) {
+      this.error.set('Revisa los campos marcados en rojo.');
+      this.enfocarPrimerError();
+      return;
+    }
+
+    const solicitud = this.construirSolicitud(posicion);
+    const id = this.idEdicion();
+    const peticion = id ? this.api.actualizarPublicacion(id, solicitud) : this.api.crearPublicacion(solicitud);
+
+    this.enviando.set(true);
+    peticion.subscribe({
+      next: (p) => {
+        if (!id) {
+          // A partir de aquí se trata como edición, por si fallan las fotos y hay que reintentar
+          this.idEdicion.set(p.id);
+          this.location.replaceState(`/publicaciones/${p.id}/editar`);
+        }
+        this.subirFotosYTerminar(p.id);
+      },
+      error: (e) => {
+        const err = leerError(e);
+        this.error.set(err.mensaje);
+        this.erroresServidor.set(err.campos);
+        this.enviando.set(false);
+        setTimeout(() => this.enfocarPrimerError());
+      },
+    });
+  }
+
+  private subirFotosYTerminar(id: number): void {
+    const nuevas = this.fotosNuevas();
+    if (nuevas.length === 0) {
+      this.router.navigate(['/publicaciones', id]);
+      return;
+    }
+    this.api.subirFotos(id, nuevas.map((f) => f.archivo)).subscribe({
+      next: () => {
+        nuevas.forEach((f) => URL.revokeObjectURL(f.vista));
+        this.fotosNuevas.set([]);
+        this.router.navigate(['/publicaciones', id]);
+      },
+      error: (e) => {
+        this.enviando.set(false);
+        this.error.set(
+          `La publicación se guardó, pero las fotos no se pudieron subir: ${leerError(e).mensaje} ` +
+            'Revisa las fotos y presiona "Guardar cambios" de nuevo.',
+        );
+      },
+    });
+  }
+
+  private construirSolicitud(posicion: L.LatLng): PublicacionRequest {
+    const v = this.form.getRawValue();
+    const texto = (valor: string) => (valor.trim() ? valor.trim() : null);
+    return {
+      tipoOperacion: v.tipoOperacion,
+      tipoInmueble: v.tipoInmueble,
+      precio: Math.round(v.precio!),
+      contactoNombre: v.contactoNombre.trim(),
+      contactoTelefono: normalizarCelular(v.contactoTelefono),
+      barrio: v.barrio.trim(),
+      direccion: v.direccion.trim(),
+      nombreConjunto: texto(v.nombreConjunto),
+      piso: v.piso,
+      habitaciones: v.habitaciones!,
+      banos: v.banos!,
+      metrosCuadrados: v.metrosCuadrados,
+      serviciosIncluidos: v.tipoOperacion === 'ARRIENDO' ? v.serviciosIncluidos : null,
+      descripcion: texto(v.descripcion),
+      latitud: posicion.lat,
+      longitud: posicion.lng,
+    };
+  }
+
+  private enfocarPrimerError(): void {
+    const invalido = this.host.nativeElement.querySelector<HTMLElement>(
+      'input.ng-invalid, select.ng-invalid, textarea.ng-invalid',
+    );
+    if (invalido) {
+      invalido.focus();
+    } else if (!this.ubicacion()) {
+      this.contenedorMapa().nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  // ---------- Edición ----------
+
+  private cargarParaEditar(id: number): void {
+    this.cargando.set(true);
+    this.api.obtenerPublicacion(id).subscribe({
+      next: (p) => {
+        if (!this.sesion.puedeModificar(p.propietarioId)) {
+          this.router.navigate(['/publicaciones', id]);
+          return;
+        }
+        this.llenar(p);
+        this.cargando.set(false);
+      },
+      error: (e) => {
+        this.error.set(leerError(e).mensaje);
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  private llenar(p: PublicacionDetalle): void {
+    this.idEdicion.set(p.id);
+    this.form.patchValue({
+      tipoOperacion: p.tipoOperacion,
+      tipoInmueble: p.tipoInmueble,
+      precio: p.precio,
+      barrio: p.barrio,
+      direccion: p.direccion,
+      nombreConjunto: p.nombreConjunto ?? '',
+      piso: p.piso,
+      habitaciones: p.habitaciones,
+      banos: p.banos,
+      metrosCuadrados: p.metrosCuadrados,
+      serviciosIncluidos: p.serviciosIncluidos,
+      descripcion: p.descripcion ?? '',
+      contactoNombre: p.contactoNombre,
+      contactoTelefono: p.contactoTelefono,
+    });
+    this.fotosExistentes.set(p.fotos);
+    this.ponerPin(L.latLng(p.latitud, p.longitud), true);
+  }
+}

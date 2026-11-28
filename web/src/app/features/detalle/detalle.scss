@@ -1,0 +1,180 @@
+.detalle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.detalle__principal {
+  display: grid;
+  gap: 1rem;
+}
+
+.detalle__lateral {
+  position: sticky;
+  top: calc(var(--alto-barra) + 1rem);
+  display: grid;
+  gap: 1rem;
+}
+
+.galeria__visor {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radio);
+  overflow: hidden;
+  background: #1f2937;
+}
+
+.galeria__visor img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.galeria__flecha {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 90%);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.galeria__flecha--izq {
+  left: 0.75rem;
+}
+
+.galeria__flecha--der {
+  right: 0.75rem;
+}
+
+.galeria__contador {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-size: 0.85rem;
+}
+
+.galeria__miniaturas {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  overflow-x: auto;
+}
+
+.galeria__miniatura {
+  flex: 0 0 84px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radio-pequeno);
+  overflow: hidden;
+  cursor: pointer;
+  background: none;
+}
+
+.galeria__miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.galeria__miniatura--activa {
+  border-color: var(--color-primario);
+}
+
+.galeria__vacia {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 7;
+  border-radius: var(--radio);
+  background: #e5e8ec;
+  color: var(--texto-suave);
+}
+
+.detalle__titulo {
+  margin-top: 0.5rem;
+}
+
+.detalle__precio {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--color-primario-oscuro);
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+
+.datos div {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radio-pequeno);
+  background: var(--fondo);
+}
+
+.datos__ancho {
+  grid-column: 1 / -1;
+}
+
+.datos dt {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.datos dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.detalle__descripcion {
+  white-space: pre-line;
+}
+
+.detalle__mapa {
+  height: 300px;
+  border-radius: var(--radio-pequeno);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.contacto__nombre {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.contacto .campo__ayuda {
+  margin-top: 0.5rem;
+}
+
+.contacto__fecha {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+.acciones {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .detalle {
+    grid-template-columns: 1fr;
+  }
+
+  .detalle__lateral {
+    position: static;
+    order: -1;
+  }
+}

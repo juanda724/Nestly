@@ -1,0 +1,66 @@
+import { API_URL } from '../core/config';
+import { PublicacionDetalle, TipoInmueble, TipoOperacion } from '../core/modelos';
+
+const PESOS = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+});
+
+export const ETIQUETA_OPERACION: Record<TipoOperacion, string> = {
+  ARRIENDO: 'Arriendo',
+  VENTA: 'Venta',
+};
+
+export const ETIQUETA_INMUEBLE: Record<TipoInmueble, string> = {
+  CASA: 'Casa',
+  APARTAMENTO: 'Apartamento',
+  APARTAESTUDIO: 'Apartaestudio',
+};
+
+/** "$ 1.200.000" */
+export function pesos(valor: number): string {
+  return PESOS.format(valor);
+}
+
+/** "$ 1.200.000 / mes" en arriendo, "$ 350.000.000" en venta. */
+export function precio(valor: number, tipo: TipoOperacion): string {
+  return tipo === 'ARRIENDO' ? `${pesos(valor)} / mes` : pesos(valor);
+}
+
+/** Las fotos llegan como ruta relativa ("/api/fotos/..."). */
+export function urlFoto(ruta: string): string {
+  return API_URL + ruta;
+}
+
+/** "3 hab. · 2 baños · 75 m²" */
+export function caracteristicas(p: {
+  habitaciones: number;
+  banos: number;
+  metrosCuadrados: number | null;
+}): string {
+  const partes = [
+    `${p.habitaciones} ${p.habitaciones === 1 ? 'habitación' : 'habitaciones'}`,
+    `${p.banos} ${p.banos === 1 ? 'baño' : 'baños'}`,
+  ];
+  if (p.metrosCuadrados) {
+    partes.push(`${p.metrosCuadrados} m²`);
+  }
+  return partes.join(' · ');
+}
+
+/** Enlace que abre WhatsApp con un mensaje ya escrito para el dueño. */
+export function enlaceWhatsapp(p: PublicacionDetalle): string {
+  const inmueble = ETIQUETA_INMUEBLE[p.tipoInmueble].toLowerCase();
+  const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
+  const texto =
+    `Hola ${p.contactoNombre}, vi en Nestly el ${inmueble} ${operacion} ` +
+    `del barrio ${p.barrio} (${precio(p.precio, p.tipoOperacion)}). ¿Sigue disponible?`;
+  return `https://wa.me/57${p.contactoTelefono}?text=${encodeURIComponent(texto)}`;
+}
+
+/** Deja solo los dígitos de un celular y quita el indicativo 57 si lo escribieron. */
+export function normalizarCelular(valor: string | null | undefined): string {
+  const digitos = (valor ?? '').replace(/\D/g, '');
+  return digitos.length === 12 && digitos.startsWith('57') ? digitos.slice(2) : digitos;
+}

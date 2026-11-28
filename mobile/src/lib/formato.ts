@@ -1,0 +1,73 @@
+import { API_URL } from './config';
+import { PublicacionDetalle, TipoInmueble, TipoOperacion } from './modelos';
+
+export const ETIQUETA_OPERACION: Record<TipoOperacion, string> = {
+  ARRIENDO: 'Arriendo',
+  VENTA: 'Venta',
+};
+
+export const ETIQUETA_INMUEBLE: Record<TipoInmueble, string> = {
+  CASA: 'Casa',
+  APARTAMENTO: 'Apartamento',
+  APARTAESTUDIO: 'Apartaestudio',
+};
+
+/**
+ * "$ 1.200.000". Se arma a mano porque el soporte de Intl para es-CO
+ * no es igual en todos los celulares.
+ */
+export function pesos(valor: number): string {
+  const entero = Math.round(valor).toString();
+  return `$ ${entero.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+/** "$ 1.200.000 / mes" en arriendo, "$ 350.000.000" en venta. */
+export function precio(valor: number, tipo: TipoOperacion): string {
+  return tipo === 'ARRIENDO' ? `${pesos(valor)} / mes` : pesos(valor);
+}
+
+/** Las fotos llegan como ruta relativa ("/api/fotos/..."). */
+export function urlFoto(ruta: string): string {
+  return API_URL + ruta;
+}
+
+/** "3 habitaciones · 2 baños · 75 m²" */
+export function caracteristicas(p: { habitaciones: number; banos: number; metrosCuadrados: number | null }): string {
+  const partes = [
+    `${p.habitaciones} ${p.habitaciones === 1 ? 'habitación' : 'habitaciones'}`,
+    `${p.banos} ${p.banos === 1 ? 'baño' : 'baños'}`,
+  ];
+  if (p.metrosCuadrados) {
+    partes.push(`${p.metrosCuadrados} m²`);
+  }
+  return partes.join(' · ');
+}
+
+/** Enlace que abre WhatsApp con un mensaje ya escrito para el dueño. */
+export function enlaceWhatsapp(p: PublicacionDetalle): string {
+  const inmueble = ETIQUETA_INMUEBLE[p.tipoInmueble].toLowerCase();
+  const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
+  const texto =
+    `Hola ${p.contactoNombre}, vi en Nestly el ${inmueble} ${operacion} ` +
+    `del barrio ${p.barrio} (${precio(p.precio, p.tipoOperacion)}). ¿Sigue disponible?`;
+  return `https://wa.me/57${p.contactoTelefono}?text=${encodeURIComponent(texto)}`;
+}
+
+/** Deja solo los dígitos de un celular y quita el indicativo 57 si lo escribieron. */
+export function normalizarCelular(valor: string | null | undefined): string {
+  const digitos = (valor ?? '').replace(/\D/g, '');
+  return digitos.length === 12 && digitos.startsWith('57') ? digitos.slice(2) : digitos;
+}
+
+export function celularValido(valor: string): boolean {
+  return /^3\d{9}$/.test(normalizarCelular(valor));
+}
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
+  'octubre', 'noviembre', 'diciembre'];
+
+/** "27 de noviembre de 2026" */
+export function fechaLarga(iso: string): string {
+  const f = new Date(iso);
+  return `${f.getDate()} de ${MESES[f.getMonth()]} de ${f.getFullYear()}`;
+}

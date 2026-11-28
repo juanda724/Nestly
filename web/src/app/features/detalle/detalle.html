@@ -1,0 +1,157 @@
+<div class="contenedor">
+  <a routerLink="/" class="volver">&larr; Volver al mapa</a>
+
+  @if (cargando()) {
+    <p class="estado">Cargando inmueble...</p>
+  } @else if (publicacion(); as p) {
+    @if (error(); as mensaje) {
+      <div class="alerta alerta--error" role="alert">{{ mensaje }}</div>
+    }
+
+    <div class="detalle">
+      <div class="detalle__principal">
+        <!-- Galería -->
+        <div class="galeria">
+          @if (p.fotos.length > 0) {
+            <div class="galeria__visor">
+              <img
+                [src]="urlFoto(p.fotos[fotoActual()].url)"
+                [alt]="'Foto ' + (fotoActual() + 1) + ' de ' + p.fotos.length"
+              />
+              @if (p.fotos.length > 1) {
+                <button type="button" class="galeria__flecha galeria__flecha--izq" (click)="cambiarFoto(-1)">
+                  <span aria-hidden="true">&lsaquo;</span><span class="oculto-visual">Foto anterior</span>
+                </button>
+                <button type="button" class="galeria__flecha galeria__flecha--der" (click)="cambiarFoto(1)">
+                  <span aria-hidden="true">&rsaquo;</span><span class="oculto-visual">Foto siguiente</span>
+                </button>
+                <span class="galeria__contador">{{ fotoActual() + 1 }} / {{ p.fotos.length }}</span>
+              }
+            </div>
+            @if (p.fotos.length > 1) {
+              <div class="galeria__miniaturas">
+                @for (foto of p.fotos; track foto.id; let i = $index) {
+                  <button
+                    type="button"
+                    class="galeria__miniatura"
+                    [class.galeria__miniatura--activa]="i === fotoActual()"
+                    [attr.aria-label]="'Ver foto ' + (i + 1)"
+                    (click)="fotoActual.set(i)"
+                  >
+                    <img [src]="urlFoto(foto.url)" alt="" loading="lazy" />
+                  </button>
+                }
+              </div>
+            }
+          } @else {
+            <div class="galeria__vacia">El propietario no ha agregado fotos.</div>
+          }
+        </div>
+
+        <!-- Información -->
+        <section class="panel">
+          <span
+            class="etiqueta"
+            [class.etiqueta--arriendo]="p.tipoOperacion === 'ARRIENDO'"
+            [class.etiqueta--venta]="p.tipoOperacion === 'VENTA'"
+            >{{ etiquetaOperacion[p.tipoOperacion] }}</span
+          >
+          <h1 class="detalle__titulo">{{ etiquetaInmueble[p.tipoInmueble] }} en {{ p.barrio }}</h1>
+          <p class="detalle__precio">{{ precio(p.precio, p.tipoOperacion) }}</p>
+
+          <dl class="datos">
+            <div>
+              <dt>Habitaciones</dt>
+              <dd>{{ p.habitaciones }}</dd>
+            </div>
+            <div>
+              <dt>Baños</dt>
+              <dd>{{ p.banos }}</dd>
+            </div>
+            @if (p.metrosCuadrados) {
+              <div>
+                <dt>Área</dt>
+                <dd>{{ p.metrosCuadrados }} m²</dd>
+              </div>
+            }
+            @if (p.piso) {
+              <div>
+                <dt>Piso</dt>
+                <dd>{{ p.piso }}</dd>
+              </div>
+            }
+            @if (p.tipoOperacion === 'ARRIENDO' && p.serviciosIncluidos !== null) {
+              <div>
+                <dt>Servicios públicos</dt>
+                <dd>{{ p.serviciosIncluidos ? 'Incluidos en el arriendo' : 'Se pagan aparte' }}</dd>
+              </div>
+            }
+            @if (p.nombreConjunto) {
+              <div>
+                <dt>Conjunto</dt>
+                <dd>{{ p.nombreConjunto }}</dd>
+              </div>
+            }
+            <div class="datos__ancho">
+              <dt>Dirección</dt>
+              <dd>{{ p.direccion }}, {{ p.barrio }}, Armenia</dd>
+            </div>
+          </dl>
+
+          @if (p.descripcion) {
+            <h2>Descripción</h2>
+            <p class="detalle__descripcion">{{ p.descripcion }}</p>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Ubicación</h2>
+          <div class="detalle__mapa" #mapa role="region" aria-label="Ubicación del inmueble"></div>
+        </section>
+      </div>
+
+      <!-- Contacto -->
+      <aside class="detalle__lateral">
+        <section class="panel contacto">
+          <h2>Contactar al propietario</h2>
+          <p class="contacto__nombre">{{ p.contactoNombre }}</p>
+          <a class="boton boton--whatsapp boton--bloque" [href]="enlaceWhatsapp(p)" target="_blank" rel="noopener">
+            Escribir por WhatsApp
+          </a>
+          <p class="campo__ayuda">Se abrirá WhatsApp con un mensaje listo para enviar.</p>
+          <p class="texto-suave contacto__fecha">Publicado el {{ p.creadoEn | date: 'longDate' }}</p>
+        </section>
+
+        @if (puedeModificar()) {
+          <section class="panel">
+            <h2>{{ esPropia() ? 'Tu publicación' : 'Administración' }}</h2>
+            <div class="acciones">
+              @if (esPropia()) {
+                <a [routerLink]="['/publicaciones', p.id, 'editar']" class="boton boton--secundario boton--bloque"
+                  >Editar publicación</a
+                >
+              }
+              <button
+                type="button"
+                class="boton boton--peligro boton--bloque"
+                [disabled]="retirando()"
+                (click)="retirar()"
+              >
+                @if (esPropia()) {
+                  Ya se {{ p.tipoOperacion === 'ARRIENDO' ? 'arrendó' : 'vendió' }}: retirar
+                } @else {
+                  Eliminar publicación
+                }
+              </button>
+            </div>
+          </section>
+        }
+      </aside>
+    </div>
+  } @else {
+    <div class="vacio">
+      <p>{{ error() ?? 'No se encontró el inmueble.' }}</p>
+      <a routerLink="/" class="boton boton--primario">Ir al mapa</a>
+    </div>
+  }
+</div>

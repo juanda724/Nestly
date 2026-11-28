@@ -1,0 +1,283 @@
+<div class="contenedor contenedor--medio">
+  @if (idEdicion(); as id) {
+    <a [routerLink]="['/publicaciones', id]" class="volver">&larr; Volver a la publicación</a>
+    <h1>Editar publicación</h1>
+  } @else {
+    <a routerLink="/" class="volver">&larr; Volver al mapa</a>
+    <h1>Publicar inmueble</h1>
+    <p class="texto-suave">Completa la información. Los campos opcionales están marcados.</p>
+  }
+
+  @if (cargando()) {
+    <p class="estado">Cargando publicación...</p>
+  }
+
+  <form class="formulario" [formGroup]="form" (ngSubmit)="guardar()" novalidate [class.oculto]="cargando()">
+    <!-- 1. Tipo -->
+    <fieldset class="panel seccion-formulario">
+      <legend>¿Qué deseas publicar?</legend>
+
+      <div class="campo">
+        <span class="campo__titulo" id="titulo-operacion">Tipo de oferta</span>
+        <div class="opciones" role="radiogroup" aria-labelledby="titulo-operacion">
+          <label class="opcion">
+            <input type="radio" formControlName="tipoOperacion" value="ARRIENDO" />
+            <span><span class="punto punto--arriendo" aria-hidden="true"></span>Arriendo</span>
+          </label>
+          <label class="opcion">
+            <input type="radio" formControlName="tipoOperacion" value="VENTA" />
+            <span><span class="punto punto--venta" aria-hidden="true"></span>Venta</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="campo">
+        <span class="campo__titulo" id="titulo-inmueble">Tipo de inmueble</span>
+        <div class="opciones" role="radiogroup" aria-labelledby="titulo-inmueble">
+          @for (tipo of tiposInmueble; track tipo) {
+            <label class="opcion">
+              <input type="radio" formControlName="tipoInmueble" [value]="tipo" />
+              <span>{{ etiquetaInmueble[tipo] }}</span>
+            </label>
+          }
+        </div>
+      </div>
+
+      <div class="campo" [class.campo--invalido]="errorDe('precio')">
+        <label for="precio">{{ tipoOperacion() === 'ARRIENDO' ? 'Valor del arriendo mensual' : 'Precio de venta' }}</label>
+        <input id="precio" type="number" inputmode="numeric" min="1" step="1" formControlName="precio" />
+        @if (precioEscrito(); as valor) {
+          <p class="campo__ayuda">{{ pesos(valor) }}{{ tipoOperacion() === 'ARRIENDO' ? ' al mes' : '' }}</p>
+        } @else {
+          <p class="campo__ayuda">En pesos colombianos, sin puntos. Ejemplo: 1200000</p>
+        }
+        @if (errorDe('precio'); as m) {
+          <p class="campo__error">{{ m }}</p>
+        }
+      </div>
+    </fieldset>
+
+    <!-- 2. Ubicación -->
+    <fieldset class="panel seccion-formulario">
+      <legend>Ubicación</legend>
+
+      <div class="fila">
+        <div class="campo" [class.campo--invalido]="errorDe('barrio')">
+          <label for="barrio">Barrio</label>
+          <input id="barrio" formControlName="barrio" />
+          @if (errorDe('barrio'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+        <div class="campo" [class.campo--invalido]="errorDe('nombreConjunto')">
+          <label for="conjunto">Conjunto o edificio <span class="campo__opcional">(opcional)</span></label>
+          <input id="conjunto" formControlName="nombreConjunto" />
+          @if (errorDe('nombreConjunto'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+      </div>
+
+      <div class="campo" [class.campo--invalido]="errorDe('direccion')">
+        <label for="direccion">Dirección</label>
+        <div class="campo__con-boton">
+          <input id="direccion" formControlName="direccion" placeholder="Ejemplo: Calle 21 # 15-30" />
+          <button
+            type="button"
+            class="boton boton--secundario"
+            [disabled]="buscando()"
+            (click)="buscarDireccion()"
+          >
+            {{ buscando() ? 'Buscando...' : 'Buscar en el mapa' }}
+          </button>
+        </div>
+        @if (errorDe('direccion'); as m) {
+          <p class="campo__error">{{ m }}</p>
+        }
+      </div>
+
+      @if (resultados().length > 0) {
+        <div class="resultados" role="list" aria-label="Resultados de la búsqueda">
+          <p class="campo__ayuda">Se encontraron varias coincidencias. Elige la más cercana:</p>
+          @for (r of resultados(); track $index) {
+            <button type="button" class="resultado" role="listitem" (click)="elegirResultado(r)">
+              {{ r.descripcion }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (avisoUbicacion(); as aviso) {
+        <div class="alerta alerta--aviso" role="status">{{ aviso }}</div>
+      }
+
+      <div class="campo" [class.campo--invalido]="errorUbicacion()">
+        <span class="campo__titulo">Ubicación en el mapa</span>
+        <p class="campo__ayuda">
+          Busca la dirección o haz clic en el mapa. Luego arrastra el pin hasta el punto exacto del inmueble.
+        </p>
+        <div class="mapa-formulario" #mapa role="region" aria-label="Mapa para ubicar el inmueble"></div>
+        @if (errorUbicacion(); as m) {
+          <p class="campo__error">{{ m }}</p>
+        } @else if (ubicacion()) {
+          <p class="campo__ayuda ubicacion-lista">Ubicación marcada.</p>
+        }
+      </div>
+
+      <div class="campo campo--corto" [class.campo--invalido]="errorDe('piso')">
+        <label for="piso">Piso <span class="campo__opcional">(opcional)</span></label>
+        <input id="piso" type="number" inputmode="numeric" min="1" formControlName="piso" />
+        <p class="campo__ayuda">Ejemplo: 3 para un tercer piso.</p>
+        @if (errorDe('piso'); as m) {
+          <p class="campo__error">{{ m }}</p>
+        }
+      </div>
+    </fieldset>
+
+    <!-- 3. Características -->
+    <fieldset class="panel seccion-formulario">
+      <legend>Características</legend>
+
+      <div class="fila">
+        <div class="campo" [class.campo--invalido]="errorDe('habitaciones')">
+          <label for="habitaciones">Habitaciones</label>
+          <input id="habitaciones" type="number" inputmode="numeric" min="0" formControlName="habitaciones" />
+          @if (errorDe('habitaciones'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+        <div class="campo" [class.campo--invalido]="errorDe('banos')">
+          <label for="banos">Baños</label>
+          <input id="banos" type="number" inputmode="numeric" min="0" formControlName="banos" />
+          @if (errorDe('banos'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+        <div class="campo" [class.campo--invalido]="errorDe('metrosCuadrados')">
+          <label for="metros">Área en m² <span class="campo__opcional">(opcional)</span></label>
+          <input id="metros" type="number" inputmode="numeric" min="1" formControlName="metrosCuadrados" />
+          @if (errorDe('metrosCuadrados'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+      </div>
+
+      @if (tipoOperacion() === 'ARRIENDO') {
+        <div class="campo" [class.campo--invalido]="errorDe('serviciosIncluidos')">
+          <span class="campo__titulo" id="titulo-servicios">¿Los servicios públicos están incluidos en el arriendo?</span>
+          <div class="opciones" role="radiogroup" aria-labelledby="titulo-servicios">
+            <label class="opcion">
+              <input type="radio" formControlName="serviciosIncluidos" [value]="true" />
+              <span>Sí, incluidos</span>
+            </label>
+            <label class="opcion">
+              <input type="radio" formControlName="serviciosIncluidos" [value]="false" />
+              <span>No, se pagan aparte</span>
+            </label>
+          </div>
+          @if (errorDe('serviciosIncluidos'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+      }
+
+      <div class="campo" [class.campo--invalido]="errorDe('descripcion')">
+        <label for="descripcion">Descripción <span class="campo__opcional">(opcional)</span></label>
+        <textarea
+          id="descripcion"
+          formControlName="descripcion"
+          maxlength="2000"
+          placeholder="Ejemplo: apartamento iluminado, con balcón, cerca al parque y a rutas de bus."
+        ></textarea>
+        <p class="campo__ayuda">{{ largoDescripcion().length }} / 2000</p>
+        @if (errorDe('descripcion'); as m) {
+          <p class="campo__error">{{ m }}</p>
+        }
+      </div>
+    </fieldset>
+
+    <!-- 4. Fotos -->
+    <fieldset class="panel seccion-formulario">
+      <legend>Fotos <span class="campo__opcional">(opcional, hasta {{ maxFotos }})</span></legend>
+      <p class="campo__ayuda">Formatos JPG, PNG o WEBP, máximo 8 MB cada una. La primera foto es la portada.</p>
+
+      <div class="fotos">
+        @for (foto of fotosExistentes(); track foto.id) {
+          <div class="foto">
+            <img [src]="urlFoto(foto.url)" alt="" />
+            <button type="button" class="foto__quitar" (click)="quitarFotoExistente(foto)">Quitar</button>
+          </div>
+        }
+        @for (foto of fotosNuevas(); track foto.vista) {
+          <div class="foto">
+            <img [src]="foto.vista" alt="" />
+            <span class="foto__nueva">Nueva</span>
+            <button type="button" class="foto__quitar" (click)="quitarFotoNueva(foto)">Quitar</button>
+          </div>
+        }
+        @if (totalFotos() < maxFotos) {
+          <label class="foto foto--agregar">
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              class="oculto-visual"
+              (change)="agregarFotos($event)"
+            />
+            <span>+ Agregar fotos</span>
+          </label>
+        }
+      </div>
+
+      @if (avisoFotos(); as aviso) {
+        <div class="alerta alerta--aviso" role="status">{{ aviso }}</div>
+      }
+    </fieldset>
+
+    <!-- 5. Contacto -->
+    <fieldset class="panel seccion-formulario">
+      <legend>Contacto</legend>
+      <p class="campo__ayuda">
+        Estos datos aparecen en la publicación. Se llenan desde el perfil, pero se pueden cambiar solo para este
+        inmueble.
+      </p>
+
+      <div class="fila">
+        <div class="campo" [class.campo--invalido]="errorDe('contactoNombre')">
+          <label for="contacto-nombre">Nombre</label>
+          <input id="contacto-nombre" formControlName="contactoNombre" autocomplete="name" />
+          @if (errorDe('contactoNombre'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+        <div class="campo" [class.campo--invalido]="errorDe('contactoTelefono')">
+          <label for="contacto-telefono">Celular con WhatsApp</label>
+          <input
+            id="contacto-telefono"
+            type="tel"
+            inputmode="numeric"
+            formControlName="contactoTelefono"
+            autocomplete="tel"
+          />
+          @if (errorDe('contactoTelefono'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    @if (error(); as mensaje) {
+      <div class="alerta alerta--error" role="alert">{{ mensaje }}</div>
+    }
+
+    <div class="acciones-formulario">
+      <button type="submit" class="boton boton--primario" [disabled]="enviando()">
+        @if (enviando()) {
+          Guardando...
+        } @else {
+          {{ idEdicion() ? 'Guardar cambios' : 'Publicar inmueble' }}
+        }
+      </button>
+    </div>
+  </form>
+</div>

@@ -1,0 +1,98 @@
+/** Tipos que reflejan las respuestas y solicitudes de la API. */
+
+export type TipoOperacion = 'ARRIENDO' | 'VENTA';
+export type TipoInmueble = 'CASA' | 'APARTAMENTO' | 'APARTAESTUDIO';
+export type Rol = 'USUARIO' | 'ADMIN';
+
+export interface Usuario {
+  id: number;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  rol: Rol;
+}
+
+export interface AuthResponse {
+  token: string;
+  usuario: Usuario;
+}
+
+export interface RegistroRequest {
+  nombre: string;
+  email: string;
+  password: string;
+  telefono: string | null;
+}
+
+export interface PerfilRequest {
+  nombre: string;
+  telefono: string | null;
+}
+
+export interface Foto {
+  id: number;
+  url: string;
+}
+
+export interface PublicacionResumen {
+  id: number;
+  tipoOperacion: TipoOperacion;
+  tipoInmueble: TipoInmueble;
+  precio: number;
+  barrio: string;
+  habitaciones: number;
+  banos: number;
+  metrosCuadrados: number | null;
+  latitud: number;
+  longitud: number;
+  fotoPortada: string | null;
+}
+
+export interface PublicacionDetalle {
+  id: number;
+  propietarioId: number;
+  tipoOperacion: TipoOperacion;
+  tipoInmueble: TipoInmueble;
+  precio: number;
+  contactoNombre: string;
+  contactoTelefono: string;
+  barrio: string;
+  direccion: string;
+  nombreConjunto: string | null;
+  piso: number | null;
+  habitaciones: number;
+  banos: number;
+  metrosCuadrados: number | null;
+  serviciosIncluidos: boolean | null;
+  descripcion: string | null;
+  latitud: number;
+  longitud: number;
+  fotos: Foto[];
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface PublicacionRequest {
+  tipoOperacion: TipoOperacion;
+  tipoInmueble: TipoInmueble;
+  precio: number;
+  contactoNombre: string;
+  contactoTelefono: string;
+  barrio: string;
+  direccion: string;
+  nombreConjunto: string | null;
+  piso: number | null;
+  habitaciones: number;
+  banos: number;
+  metrosCuadrados: number | null;
+  serviciosIncluidos: boolean | null;
+  descripcion: string | null;
+  latitud: number;
+  longitud: number;
+}
+
+export interface ResultadoGeocodificacion {
+  latitud: number;
+  longitud: number;
+  descripcion: string;
+}

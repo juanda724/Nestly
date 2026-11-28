@@ -5,14 +5,41 @@ Plataforma para consultar en un mapa las casas y apartamentos disponibles en **a
 | Módulo     | Descripción                                   | Estado         |
 |------------|-----------------------------------------------|----------------|
 | `backend/` | API REST en Spring Boot 4 (Java 21) con PostgreSQL | MVP terminado |
-| `web/`     | Aplicación web en Angular                     | Pendiente      |
-| `mobile/`  | Aplicación móvil en React Native (Expo)       | Pendiente      |
+| `web/`     | Aplicación web en Angular 22 con Leaflet      | MVP terminado  |
+| `mobile/`  | Aplicación móvil en React Native (Expo SDK 58) | MVP terminado |
 
 ## Requisitos
 
 - Java 21
 - Maven 3.9 o superior
-- PostgreSQL 15 o superior
+- PostgreSQL 15 o superior (no se requiere en modo demo)
+- Node.js 22 o superior
+
+## Inicio rápido (modo demo)
+
+El modo demo ejecuta la API con una base de datos H2 en memoria y datos de ejemplo en Armenia, sin necesidad de PostgreSQL. Los datos se reinician cada vez que se detiene la API.
+
+En una terminal:
+
+```powershell
+cd backend
+mvn spring-boot:test-run
+```
+
+En otra terminal:
+
+```powershell
+cd web
+npm install
+npm start
+```
+
+La aplicación queda disponible en http://localhost:4200. Cuentas de prueba del modo demo (contraseña `demo12345` en ambas):
+
+| Correo            | Rol           |
+|-------------------|---------------|
+| `demo@nestly.co`  | Usuario, propietario de las publicaciones de ejemplo |
+| `admin@nestly.co` | Administrador |
 
 ## Puesta en marcha de la API
 
@@ -54,14 +81,48 @@ mvn spring-boot:run
 - API: http://localhost:8080
 - Documentación interactiva (Swagger UI): http://localhost:8080/swagger-ui.html
 
-### Pruebas
+## Puesta en marcha de la aplicación web
+
+```powershell
+cd web
+npm install
+npm start
+```
+
+La aplicación queda disponible en http://localhost:4200 y se conecta a la API en http://localhost:8080. Más detalles en [web/README.md](web/README.md).
+
+## Puesta en marcha de la aplicación móvil
+
+```powershell
+cd mobile
+npm install
+npx expo start
+```
+
+La aplicación se abre en el celular con **Expo Go**, escaneando el código QR que aparece en la terminal. El celular debe estar en la misma red WiFi que el computador. Más detalles, incluida la configuración del firewall de Windows, en [mobile/README.md](mobile/README.md).
+
+### Funcionalidades
+
+- Mapa de Armenia con pines azules (arriendo) y rojos (venta), filtro por tipo y lista sincronizada con el mapa.
+- Detalle del inmueble con galería de fotos, características, ubicación y botón de contacto por WhatsApp con un mensaje predefinido.
+- Registro e inicio de sesión. La consulta y el contacto no requieren cuenta.
+- Formulario de publicación con búsqueda de dirección, pin arrastrable, carga de hasta 6 fotos y contacto precargado desde el perfil.
+- Gestión de publicaciones propias: edición y retiro cuando el inmueble se arrienda o se vende.
+- Moderación: el administrador puede eliminar cualquier publicación desde su página de detalle.
+
+## Pruebas
 
 ```powershell
 cd backend
 mvn test
 ```
 
-Las pruebas de integración utilizan una base de datos H2 en memoria, por lo que no requieren PostgreSQL ni modifican sus datos.
+```powershell
+cd web
+npm test
+```
+
+Las pruebas de la API utilizan una base de datos H2 en memoria, por lo que no requieren PostgreSQL ni modifican sus datos.
 
 ## Endpoints
 
@@ -86,7 +147,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 
 ## Decisiones de diseño
 
-- **Arquitectura por funcionalidad.** El código se organiza en los paquetes `auth`, `usuario`, `publicacion`, `foto`, `geocodificacion` y `comun`. Solo se definen interfaces donde se prevé un cambio de proveedor: `FotoStorage` (disco local a almacenamiento en la nube) y `Geocodificador` (OpenStreetMap a Google Maps).
+- **Arquitectura por funcionalidad.** En la web, el código se organiza en `core`, `shared` y una carpeta por funcionalidad dentro de `features`. En la API, el código se organiza en los paquetes `auth`, `usuario`, `publicacion`, `foto`, `geocodificacion` y `comun`. Solo se definen interfaces donde se prevé un cambio de proveedor: `FotoStorage` (disco local a almacenamiento en la nube) y `Geocodificador` (OpenStreetMap a Google Maps).
 - **Mapas con OpenStreetMap.** Es gratuito y no requiere tarjeta de crédito. La búsqueda localiza la calle, pero no siempre el número exacto de la dirección; por esa razón, el propietario ajusta un pin arrastrable antes de publicar. Solo se aceptan ubicaciones dentro de Armenia.
 - **Acceso público.** La consulta del mapa y el contacto con los propietarios no requieren cuenta; la publicación de inmuebles sí.
 - **Contacto por publicación.** El nombre y el celular de contacto se almacenan en cada publicación. El formulario los precarga desde el perfil y permite modificarlos.

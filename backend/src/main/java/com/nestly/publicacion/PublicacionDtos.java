@@ -124,6 +124,7 @@ public final class PublicacionDtos {
     /** Toda la información de una publicación, incluido el contacto del dueño. */
     public record PublicacionDetalle(
             Long id,
+            Long propietarioId,
             TipoOperacion tipoOperacion,
             TipoInmueble tipoInmueble,
             Long precio,
@@ -145,7 +146,8 @@ public final class PublicacionDtos {
             Instant actualizadoEn) {
 
         public static PublicacionDetalle de(Publicacion p) {
-            return new PublicacionDetalle(p.getId(), p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
+            return new PublicacionDetalle(p.getId(), p.getPropietario().getId(),
+                    p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
                     p.getContactoNombre(), p.getContactoTelefono(), p.getBarrio(), p.getDireccion(),
                     p.getNombreConjunto(), p.getPiso(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
                     p.getServiciosIncluidos(), p.getDescripcion(), p.getLatitud(), p.getLongitud(),

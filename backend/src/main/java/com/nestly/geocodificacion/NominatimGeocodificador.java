@@ -67,7 +67,7 @@ public class NominatimGeocodificador implements Geocodificador {
             }
             return lugares.stream()
                     .map(l -> new ResultadoGeocodificacion(
-                            Double.parseDouble(l.lat()), Double.parseDouble(l.lon()), l.nombre()))
+                            Double.parseDouble(l.lat()), Double.parseDouble(l.lon()), resumir(l.nombre())))
                     .filter(r -> zona.contiene(r.latitud(), r.longitud()))
                     .toList();
         } catch (RestClientException | NumberFormatException e) {
@@ -75,6 +75,18 @@ public class NominatimGeocodificador implements Geocodificador {
             throw NestlyException.servicioNoDisponible(
                     "No se pudo buscar la dirección en este momento. Ubica el pin manualmente en el mapa.");
         }
+    }
+
+    /**
+     * Nominatim devuelve descripciones muy largas ("Carrera 14, La Lorena, Comuna Quimbaya, Perímetro
+     * Urbano Armenia, Armenia, Capital, Quindío, ..."). Para elegir basta con calle, sector y comuna.
+     */
+    static String resumir(String descripcion) {
+        if (descripcion == null) {
+            return "";
+        }
+        String[] partes = descripcion.split(",\\s*");
+        return String.join(", ", java.util.Arrays.copyOf(partes, Math.min(3, partes.length)));
     }
 
     /** Respeta el límite de 1 consulta por segundo de Nominatim. */
