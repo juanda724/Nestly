@@ -16,6 +16,9 @@ web-build/
 .DS_Store
 Thumbs.db
 
+# Configuración local de herramientas
+.claude/launch.json
+
 # Secretos locales
 .env
 *.local.yml

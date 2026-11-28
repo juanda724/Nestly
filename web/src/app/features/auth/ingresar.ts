@@ -4,11 +4,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { leerError } from '../../core/errores';
 import { SesionService } from '../../core/sesion.service';
+import { BotonGoogle } from '../../shared/boton-google';
 import { mensajeError } from '../../shared/validacion';
 
 @Component({
   selector: 'app-ingresar',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, BotonGoogle],
   template: `
     <div class="contenedor contenedor--estrecho">
       <div class="panel">
@@ -54,6 +55,8 @@ import { mensajeError } from '../../shared/validacion';
           </button>
         </form>
 
+        <app-boton-google (credencial)="conGoogle($event)" />
+
         <p class="pie-formulario">
           ¿No tienes cuenta?
           <a routerLink="/registro" [queryParams]="volver() ? { volver: volver() } : {}">Crea una gratis</a>
@@ -89,6 +92,13 @@ export class Ingresar {
     return mensajeError(this.form.controls[campo]);
   }
 
+  protected conGoogle(idToken: string): void {
+    ingresarConGoogle(this.sesion, this.router, idToken, this.volver(), {
+      enviando: (v) => this.enviando.set(v),
+      error: (m) => this.error.set(m),
+    });
+  }
+
   protected enviar(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
@@ -105,6 +115,25 @@ export class Ingresar {
       },
     });
   }
+}
+
+/** Maneja la respuesta de Google en las pantallas de ingreso y registro. */
+export function ingresarConGoogle(
+  sesion: SesionService,
+  router: Router,
+  idToken: string,
+  volver: string | undefined,
+  estado: { enviando: (v: boolean) => void; error: (m: string | null) => void },
+): void {
+  estado.enviando(true);
+  estado.error(null);
+  sesion.ingresarConGoogle(idToken).subscribe({
+    next: () => router.navigateByUrl(destinoSeguro(volver)),
+    error: (e) => {
+      estado.error(leerError(e).mensaje);
+      estado.enviando(false);
+    },
+  });
 }
 
 /** Solo se permite regresar a rutas internas de la aplicación. */

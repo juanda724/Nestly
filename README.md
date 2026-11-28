@@ -70,6 +70,7 @@ $env:NESTLY_ADMIN_EMAILS = "admin@ejemplo.com"
 | `JWT_SECRET`          | Clave de firma de los tokens de sesión. Si no se define, se genera una aleatoria y las sesiones se invalidan en cada reinicio | aleatoria |
 | `NESTLY_ADMIN_EMAILS` | Correos con rol de administrador, separados por coma (opcional)  | ninguno           |
 | `FOTOS_DIR`           | Directorio donde se almacenan las fotos                           | `backend/data/fotos` |
+| `GOOGLE_CLIENT_IDS`   | Client IDs de OAuth de Google aceptados, separados por coma. Vacío desactiva el inicio de sesión con Google | ninguno |
 
 ### 3. Ejecución
 
@@ -105,7 +106,7 @@ La aplicación se abre en el celular con **Expo Go**, escaneando el código QR q
 
 - Mapa de Armenia con pines azules (arriendo) y rojos (venta), filtro por tipo y lista sincronizada con el mapa.
 - Detalle del inmueble con galería de fotos, características, ubicación y botón de contacto por WhatsApp con un mensaje predefinido.
-- Registro e inicio de sesión. La consulta y el contacto no requieren cuenta.
+- Registro e inicio de sesión con correo y contraseña o con Google. La consulta y el contacto no requieren cuenta.
 - Formulario de publicación con búsqueda de dirección, pin arrastrable, carga de hasta 6 fotos y contacto precargado desde el perfil.
 - Gestión de publicaciones propias: edición y retiro cuando el inmueble se arrienda o se vende.
 - Moderación: el administrador puede eliminar cualquier publicación desde su página de detalle.
@@ -132,6 +133,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 |--------|------------------------------------------|------------------------|-------------|
 | POST   | `/api/auth/registro`                     | Público                | Registro de una cuenta |
 | POST   | `/api/auth/login`                        | Público                | Inicio de sesión; devuelve el token |
+| POST   | `/api/auth/google`                       | Público                | Inicio de sesión con el ID token de Google; crea la cuenta si no existe |
 | GET    | `/api/usuarios/me`                       | Autenticado            | Perfil del usuario autenticado |
 | PUT    | `/api/usuarios/me`                       | Autenticado            | Actualización de nombre y celular |
 | GET    | `/api/publicaciones?tipo=ARRIENDO`       | Público                | Publicaciones para el mapa (`tipo` opcional: `ARRIENDO` o `VENTA`) |
@@ -154,8 +156,45 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 - **Celulares.** Se aceptan números colombianos de 10 dígitos que inician con 3. El contacto se realiza mediante enlaces `https://wa.me/57<celular>`.
 - **Precios.** Se expresan en pesos colombianos, sin decimales. En arriendo corresponden al valor mensual.
 
+## Inicio de sesión con Google
+
+El inicio de sesión con Google está implementado en la API y en la aplicación web, pero permanece desactivado hasta configurar un Client ID. Crear las credenciales es gratuito y no requiere tarjeta de crédito.
+
+### Funcionamiento
+
+1. La aplicación web muestra el botón oficial de Google (Google Identity Services).
+2. Google entrega un *ID token* firmado, que la web envía a `POST /api/auth/google`.
+3. La API verifica la firma con las llaves públicas de Google, el emisor, la vigencia y que el token esté dirigido a uno de los Client IDs configurados. No se usa ningún secreto.
+4. La cuenta se busca por el identificador de Google. Si no existe, se vincula con la cuenta que tenga el mismo correo (Google ya verificó que el correo pertenece a la persona) o se crea una nueva sin contraseña.
+
+### Creación de las credenciales en Google Cloud
+
+1. Ingresar a https://console.cloud.google.com y crear un proyecto, por ejemplo `Nestly`.
+2. En **Google Auth Platform** (antes "Pantalla de consentimiento de OAuth"), configurar la aplicación:
+   - Nombre de la aplicación: `Nestly`, con un correo de asistencia.
+   - Público: **Externo**.
+   - Mientras la aplicación esté en modo de prueba, solo pueden ingresar los correos agregados como **usuarios de prueba**.
+3. En **Clientes** (o **Credenciales**), crear un **ID de cliente de OAuth** de tipo **Aplicación web** con estos **orígenes de JavaScript autorizados**:
+   - `http://localhost`
+   - `http://localhost:4200`
+
+   No se necesitan URI de redireccionamiento.
+4. Copiar el Client ID (termina en `.apps.googleusercontent.com`) en dos lugares:
+   - En la web, en `web/src/app/core/config.ts`, constante `GOOGLE_CLIENT_ID`.
+   - En la API, en la variable de entorno `GOOGLE_CLIENT_IDS` antes de iniciarla:
+
+     ```powershell
+     $env:GOOGLE_CLIENT_IDS = "123456789-abc.apps.googleusercontent.com"
+     ```
+
+El Client ID es un dato público y puede quedar en el repositorio. El *client secret* que muestra Google no se utiliza y no debe incluirse en el código.
+
+### Aplicación móvil
+
+Expo Go no permite el inicio de sesión con Google, porque Google exige que la aplicación tenga su propio identificador de paquete. En la aplicación móvil se habilitará cuando se genere una *development build* con EAS. La API ya acepta varios Client IDs (web, Android e iOS) en `GOOGLE_CLIENT_IDS` para ese momento.
+
 ## Trabajo futuro
 
-- Inicio de sesión con Google.
+- Inicio de sesión con Google en la aplicación móvil (requiere una *development build*).
 - Vencimiento de publicaciones a los 60 días, con renovación manual.
 - Filtros adicionales por precio, número de habitaciones y barrio.

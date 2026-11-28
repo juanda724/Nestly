@@ -44,6 +44,10 @@ public class Usuario {
     @Column(nullable = false, length = 20)
     private Proveedor proveedor = Proveedor.LOCAL;
 
+    /** Identificador de la cuenta de Google ("sub" del token), si el usuario la vinculó. */
+    @Column(name = "google_id", unique = true, length = 64)
+    private String googleId;
+
     @Column(name = "creado_en", nullable = false)
     private Instant creadoEn;
 
@@ -56,6 +60,21 @@ public class Usuario {
         this.passwordHash = passwordHash;
         this.telefono = telefono;
     }
+
+    /** Cuenta creada al ingresar por primera vez con Google (sin contraseña). */
+    public static Usuario desdeGoogle(String nombre, String email, String googleId) {
+        Usuario usuario = new Usuario(nombre, email, null, null);
+        usuario.proveedor = Proveedor.GOOGLE;
+        usuario.googleId = googleId;
+        return usuario;
+    }
+
+    /** Vincula una cuenta existente con Google; desde entonces puede ingresar de las dos formas. */
+    public void vincularGoogle(String googleId) {
+        this.googleId = googleId;
+    }
+
+    public String getGoogleId() { return googleId; }
 
     @PrePersist
     void alCrear() {

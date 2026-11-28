@@ -38,6 +38,13 @@ export class SesionService {
       .pipe(tap((r) => this.guardar(r)), map((r) => r.usuario));
   }
 
+  /** Ingresa (o crea la cuenta) con el ID token que entregó Google. */
+  ingresarConGoogle(idToken: string): Observable<Usuario> {
+    return this.http
+      .post<AuthResponse>(`${API_URL}/api/auth/google`, { idToken })
+      .pipe(tap((r) => this.guardar(r)), map((r) => r.usuario));
+  }
+
   registrar(datos: RegistroRequest): Observable<Usuario> {
     return this.http
       .post<AuthResponse>(`${API_URL}/api/auth/registro`, datos)

@@ -9,3 +9,6 @@ nestly:
     secreto: secreto-del-modo-demo-no-usar-en-produccion
   fotos:
     directorio: target/fotos-demo
+  google:
+    # Client ID público del proyecto Nestly en Google Cloud (el mismo de web/src/app/core/config.ts)
+    client-ids: ${GOOGLE_CLIENT_IDS:863507217941-5pl06q9pnt1kpgmt1hlfad9g2tlgc40u.apps.googleusercontent.com}

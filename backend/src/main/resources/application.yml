@@ -41,6 +41,9 @@ nestly:
   admin:
     # Correos (separados por coma) que tendrán rol de administrador
     emails: ${NESTLY_ADMIN_EMAILS:}
+  google:
+    # Client IDs de Google Cloud (separados por coma). Vacío = inicio de sesión con Google desactivado.
+    client-ids: ${GOOGLE_CLIENT_IDS:}
   geocodificacion:
     url: https://nominatim.openstreetmap.org
     user-agent: Nestly/0.1 (proyecto personal)

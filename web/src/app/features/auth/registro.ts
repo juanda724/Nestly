@@ -6,13 +6,14 @@ import { leerError } from '../../core/errores';
 import { SesionService } from '../../core/sesion.service';
 import { normalizarCelular } from '../../shared/formato';
 import { mensajeError, validadorCelular } from '../../shared/validacion';
-import { destinoSeguro } from './ingresar';
+import { BotonGoogle } from '../../shared/boton-google';
+import { destinoSeguro, ingresarConGoogle } from './ingresar';
 
 type Campo = 'nombre' | 'email' | 'telefono' | 'password';
 
 @Component({
   selector: 'app-registro',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, BotonGoogle],
   template: `
     <div class="contenedor contenedor--estrecho">
       <div class="panel">
@@ -73,6 +74,8 @@ type Campo = 'nombre' | 'email' | 'telefono' | 'password';
           </button>
         </form>
 
+        <app-boton-google (credencial)="conGoogle($event)" />
+
         <p class="pie-formulario">
           ¿Ya tienes cuenta?
           <a routerLink="/ingresar" [queryParams]="volver() ? { volver: volver() } : {}">Ingresa</a>
@@ -106,6 +109,13 @@ export class Registro {
 
   protected errorDe(campo: Campo): string | null {
     return mensajeError(this.form.controls[campo], this.erroresServidor()[campo]);
+  }
+
+  protected conGoogle(idToken: string): void {
+    ingresarConGoogle(this.sesion, this.router, idToken, this.volver(), {
+      enviando: (v) => this.enviando.set(v),
+      error: (m) => this.error.set(m),
+    });
   }
 
   protected enviar(): void {

@@ -14,7 +14,12 @@ public record NestlyProperties(
         Zona zona,
         Cors cors,
         Admin admin,
-        Geocodificacion geocodificacion) {
+        Geocodificacion geocodificacion,
+        Google google) {
+
+    /** Client IDs de OAuth de Google (web, Android, iOS) aceptados como audiencia del token. */
+    public record Google(List<String> clientIds) {
+    }
 
     public record Jwt(String secreto, long expiracionHoras) {
     }

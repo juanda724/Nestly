@@ -1,6 +1,7 @@
 package com.nestly.auth;
 
 import com.nestly.auth.AuthDtos.AuthResponse;
+import com.nestly.auth.AuthDtos.GoogleRequest;
 import com.nestly.auth.AuthDtos.LoginRequest;
 import com.nestly.auth.AuthDtos.RegistroRequest;
 import jakarta.validation.Valid;
@@ -30,5 +31,11 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest req) {
         return auth.iniciarSesion(req);
+    }
+
+    /** Ingresa (o crea la cuenta) con Google. */
+    @PostMapping("/google")
+    public AuthResponse google(@Valid @RequestBody GoogleRequest req) {
+        return auth.iniciarSesionGoogle(req.idToken());
     }
 }

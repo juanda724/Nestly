@@ -38,4 +38,8 @@ public final class AuthDtos {
 
     public record AuthResponse(String token, UsuarioResponse usuario) {
     }
+
+    /** "credential" (ID token) que entrega Google al iniciar sesión. */
+    public record GoogleRequest(@NotBlank(message = "Falta el token de Google") String idToken) {
+    }
 }
