@@ -41,6 +41,11 @@ export class ApiService {
     return this.http.put<PublicacionDetalle>(`${API_URL}/api/publicaciones/${id}`, datos);
   }
 
+  /** Deja la publicación vigente otros 60 días desde hoy. */
+  renovarPublicacion(id: number): Observable<PublicacionDetalle> {
+    return this.http.post<PublicacionDetalle>(`${API_URL}/api/publicaciones/${id}/renovar`, {});
+  }
+
   eliminarPublicacion(id: number): Observable<void> {
     return this.http.delete<void>(`${API_URL}/api/publicaciones/${id}`);
   }

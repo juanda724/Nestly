@@ -26,6 +26,7 @@ import {
   enlaceWhatsapp,
   precio,
   urlFoto,
+  vigencia,
 } from '../../shared/formato';
 import { COLOR_OPERACION, crearMapa, iconoPin } from '../../shared/mapa-base';
 
@@ -49,6 +50,8 @@ export class Detalle {
   protected readonly error = signal<string | null>(null);
   protected readonly fotoActual = signal(0);
   protected readonly retirando = signal(false);
+  protected readonly renovando = signal(false);
+  protected readonly vigencia = vigencia;
 
   protected readonly puedeModificar = computed(() => {
     const p = this.publicacion();
@@ -95,6 +98,25 @@ export class Detalle {
     if (total > 0) {
       this.fotoActual.update((i) => (i + paso + total) % total);
     }
+  }
+
+  protected renovar(): void {
+    const p = this.publicacion();
+    if (!p) {
+      return;
+    }
+    this.renovando.set(true);
+    this.error.set(null);
+    this.api.renovarPublicacion(p.id).subscribe({
+      next: (actualizada) => {
+        this.publicacion.set(actualizada);
+        this.renovando.set(false);
+      },
+      error: (e) => {
+        this.error.set(leerError(e).mensaje);
+        this.renovando.set(false);
+      },
+    });
   }
 
   protected retirar(): void {

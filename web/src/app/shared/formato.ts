@@ -73,6 +73,27 @@ export function enlaceCorreo(p: PublicacionDetalle): string | null {
   return `mailto:${p.contactoEmail}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 }
 
+const FECHA_LARGA = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+
+export type EstadoVigencia = 'vigente' | 'por-vencer' | 'vencida';
+
+/** Estado y texto del vencimiento, por ejemplo "Vence en 3 días" o "Vencida: no aparece en el mapa". */
+export function vigencia(p: { venceEn: string; vencida: boolean; porVencer: boolean }): {
+  estado: EstadoVigencia;
+  texto: string;
+} {
+  const fecha = FECHA_LARGA.format(new Date(p.venceEn));
+  if (p.vencida) {
+    return { estado: 'vencida', texto: `Venció el ${fecha}: no aparece en el mapa` };
+  }
+  if (p.porVencer) {
+    const dias = Math.ceil((new Date(p.venceEn).getTime() - Date.now()) / 86_400_000);
+    const cuando = dias <= 1 ? 'Vence mañana' : `Vence en ${dias} días`;
+    return { estado: 'por-vencer', texto: `${cuando} (${fecha})` };
+  }
+  return { estado: 'vigente', texto: `Vigente hasta el ${fecha}` };
+}
+
 /** "Laura Restrepo" → "LR"; "Ana" → "A". */
 export function iniciales(nombre: string): string {
   const palabras = nombre.trim().split(/\s+/).filter(Boolean);

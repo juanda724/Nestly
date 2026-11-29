@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 import { RequiereSesion } from '@/components/requiere-sesion';
 import { TarjetaPublicacion } from '@/components/tarjeta-publicacion';
-import { Alerta, Boton, Cargando, Panel, TextoSuave } from '@/components/ui';
+import { Alerta, Boton, Cargando, Panel, TextoSuave, Vigencia } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
 import { ETIQUETA_INMUEBLE } from '@/lib/formato';
@@ -26,6 +26,25 @@ function ListaPropia() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retirando, setRetirando] = useState<number | null>(null);
+  const [renovando, setRenovando] = useState<number | null>(null);
+
+  const renovar = async (p: PublicacionResumen) => {
+    setRenovando(p.id);
+    setError(null);
+    try {
+      const d = await api.renovarPublicacion(p.id);
+      setPublicaciones(
+        (lista) =>
+          lista?.map((x) =>
+            x.id === p.id ? { ...x, venceEn: d.venceEn, vencida: d.vencida, porVencer: d.porVencer } : x,
+          ) ?? null,
+      );
+    } catch (e) {
+      setError(mensajeDe(e));
+    } finally {
+      setRenovando(null);
+    }
+  };
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -69,15 +88,31 @@ function ListaPropia() {
   }
 
   const abrir = (id: number) => router.push({ pathname: '/publicacion/[id]', params: { id: String(id) } });
+  const pendientes = (publicaciones ?? []).filter((p) => p.vencida || p.porVencer).length;
 
   return (
     <FlatList
-      data={publicaciones ?? []}
+      // Primero las vencidas, luego las que están por vencer y después el resto (sort es estable)
+      data={[...(publicaciones ?? [])].sort((a, b) => prioridad(a) - prioridad(b))}
       keyExtractor={(p) => String(p.id)}
       contentContainerStyle={estilos.lista}
       refreshing={cargando}
       onRefresh={cargar}
-      ListHeaderComponent={error ? <Alerta tipo="error">{error}</Alerta> : undefined}
+      ListHeaderComponent={
+        error || pendientes > 0 ? (
+          <View style={estilos.cabecera}>
+            {error && <Alerta tipo="error">{error}</Alerta>}
+            {pendientes > 0 && (
+              <Alerta tipo="aviso">
+                {pendientes === 1
+                  ? 'Una publicación venció o está por vencer.'
+                  : `${pendientes} publicaciones vencieron o están por vencer.`}{' '}
+                Las publicaciones duran 60 días; renuévalas si el inmueble sigue disponible.
+              </Alerta>
+            )}
+          </View>
+        ) : undefined
+      }
       ListEmptyComponent={
         <Panel>
           <TextoSuave>Todavía no has publicado ningún inmueble.</TextoSuave>
@@ -90,6 +125,17 @@ function ListaPropia() {
           onPress={() => abrir(item.id)}
           acciones={
             <View style={estilos.acciones}>
+              <View style={estilos.lineaCompleta}>
+                <Vigencia publicacion={item} />
+              </View>
+              {(item.vencida || item.porVencer) && (
+                <Boton
+                  titulo="Renovar 60 días"
+                  pequeno
+                  cargando={renovando === item.id}
+                  onPress={() => renovar(item)}
+                />
+              )}
               <Boton
                 titulo="Editar"
                 variante="secundario"
@@ -113,7 +159,14 @@ function ListaPropia() {
   );
 }
 
+function prioridad(p: PublicacionResumen): number {
+  return p.vencida ? 0 : p.porVencer ? 1 : 2;
+}
+
 const estilos = StyleSheet.create({
   lista: { padding: 12, gap: 10 },
-  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // width 100%: sin esto la fila no sabe cuánto mide y los botones se salen en vez de bajar de línea
+  acciones: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  cabecera: { gap: 8 },
+  lineaCompleta: { width: '100%' },
 });

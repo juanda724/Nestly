@@ -1,5 +1,6 @@
 package com.nestly.publicacion;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,11 +10,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PublicacionRepository extends JpaRepository<Publicacion, Long> {
 
+    /** Publicaciones vigentes (no vencidas), las más recientes primero. */
     @EntityGraph(attributePaths = "fotos")
-    List<Publicacion> findAllByOrderByCreadoEnDesc();
+    List<Publicacion> findByVenceEnAfterOrderByCreadoEnDesc(Instant ahora);
 
     @EntityGraph(attributePaths = "fotos")
-    List<Publicacion> findByTipoOperacionOrderByCreadoEnDesc(TipoOperacion tipoOperacion);
+    List<Publicacion> findByTipoOperacionAndVenceEnAfterOrderByCreadoEnDesc(TipoOperacion tipoOperacion, Instant ahora);
 
     @EntityGraph(attributePaths = "fotos")
     List<Publicacion> findByPropietarioIdOrderByCreadoEnDesc(Long propietarioId);

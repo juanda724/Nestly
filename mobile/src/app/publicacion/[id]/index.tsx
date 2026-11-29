@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 
 import { MapaLeaflet } from '@/components/mapa/mapa-leaflet';
-import { Alerta, Boton, Cargando, EtiquetaOperacion, Panel, Subtitulo, TextoSuave } from '@/components/ui';
+import { Alerta, Boton, Cargando, EtiquetaOperacion, Panel, Subtitulo, TextoSuave, Vigencia } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
 import { ETIQUETA_INMUEBLE, enlaceCorreo, enlaceWhatsapp, fechaLarga, precio, urlFoto } from '@/lib/formato';
@@ -32,6 +32,7 @@ export default function PantallaDetalle() {
   const [error, setError] = useState<string | null>(null);
   const [foto, setFoto] = useState(0);
   const [retirando, setRetirando] = useState(false);
+  const [renovando, setRenovando] = useState(false);
   const [scrollActivo, setScrollActivo] = useState(true);
 
   // Se recarga al volver de "Editar"
@@ -69,6 +70,18 @@ export default function PantallaDetalle() {
 
   const alDeslizar = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setFoto(Math.round(e.nativeEvent.contentOffset.x / anchoFoto));
+
+  const renovar = async () => {
+    setRenovando(true);
+    setError(null);
+    try {
+      setP(await api.renovarPublicacion(p.id));
+    } catch (e) {
+      setError(mensajeDe(e));
+    } finally {
+      setRenovando(false);
+    }
+  };
 
   const retirar = async () => {
     const ok = await confirmar(
@@ -141,6 +154,12 @@ export default function PantallaDetalle() {
 
       <View style={estilos.contenido}>
         {error && <Alerta tipo="error">{error}</Alerta>}
+        {p.vencida && (
+          <View style={estilos.avisoVencida}>
+            <Alerta tipo="aviso">Esta publicación venció y no aparece en el mapa. Solo tú puedes verla.</Alerta>
+            {esPropia && <Boton titulo="Renovar 60 días" cargando={renovando} onPress={renovar} />}
+          </View>
+        )}
 
         <Panel>
           <EtiquetaOperacion tipo={p.tipoOperacion} />
@@ -201,6 +220,8 @@ export default function PantallaDetalle() {
         {puedeModificar && (
           <Panel>
             <Subtitulo>{esPropia ? 'Tu publicación' : 'Administración'}</Subtitulo>
+            <Vigencia publicacion={p} />
+            {esPropia && p.porVencer && <Boton titulo="Renovar 60 días" cargando={renovando} onPress={renovar} />}
             {esPropia && (
               <Boton
                 titulo="Editar publicación"
@@ -226,6 +247,7 @@ export default function PantallaDetalle() {
 const estilos = StyleSheet.create({
   scroll: { paddingBottom: 32 },
   contenido: { padding: 16, gap: 14 },
+  avisoVencida: { gap: 8 },
   sinFotos: { height: 140, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e5e8ec' },
   contador: {
     position: 'absolute',

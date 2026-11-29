@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ApiService } from '../../core/api.service';
@@ -10,7 +10,12 @@ import {
   caracteristicas,
   precio,
   urlFoto,
+  vigencia,
 } from '../../shared/formato';
+
+function prioridad(p: PublicacionResumen): number {
+  return p.vencida ? 0 : p.porVencer ? 1 : 2;
+}
 
 @Component({
   selector: 'app-mis-publicaciones',
@@ -26,12 +31,19 @@ import {
         <div class="alerta alerta--error" role="alert">{{ mensaje }}</div>
       }
 
+      @if (requierenAtencion(); as n) {
+        <div class="alerta alerta--aviso" role="status">
+          {{ n === 1 ? 'Una publicación venció o está por vencer.' : n + ' publicaciones vencieron o están por vencer.' }}
+          Las publicaciones duran 60 días; renuévalas si el inmueble sigue disponible.
+        </div>
+      }
+
       @if (cargando()) {
         <p class="estado">Cargando publicaciones...</p>
       } @else {
         <div class="lista">
-          @for (p of publicaciones(); track p.id) {
-            <article class="tarjeta">
+          @for (p of ordenadas(); track p.id) {
+            <article class="tarjeta" [class.tarjeta--vencida]="p.vencida">
               <a class="tarjeta__foto" [routerLink]="['/publicaciones', p.id]">
                 @if (p.fotoPortada) {
                   <img [src]="urlFoto(p.fotoPortada)" alt="" loading="lazy" />
@@ -52,7 +64,19 @@ import {
                 <strong class="tarjeta__precio">{{ precio(p.precio, p.tipoOperacion) }}</strong>
                 <span>{{ etiquetaInmueble[p.tipoInmueble] }} en {{ p.barrio }}</span>
                 <span class="texto-suave">{{ caracteristicas(p) }}</span>
+                @let v = vigencia(p);
+                <span class="vigencia vigencia--{{ v.estado }}">{{ v.texto }}</span>
                 <div class="tarjeta__acciones">
+                  @if (p.vencida || p.porVencer) {
+                    <button
+                      type="button"
+                      class="boton boton--primario boton--pequeno"
+                      [disabled]="renovando() === p.id"
+                      (click)="renovar(p)"
+                    >
+                      {{ renovando() === p.id ? 'Renovando...' : 'Renovar 60 días' }}
+                    </button>
+                  }
                   <a [routerLink]="['/publicaciones', p.id]" class="boton boton--secundario boton--pequeno">Ver</a>
                   <a [routerLink]="['/publicaciones', p.id, 'editar']" class="boton boton--secundario boton--pequeno"
                     >Editar</a
@@ -102,6 +126,14 @@ import {
       height: 120px;
       display: block;
     }
+    .tarjeta--vencida {
+      border-color: #fecaca;
+      background: #fffafa;
+    }
+    .tarjeta--vencida .tarjeta__foto img {
+      filter: grayscale(0.7);
+      opacity: 0.75;
+    }
     @media (max-width: 520px) {
       .tarjeta {
         grid-template-columns: 1fr;
@@ -120,7 +152,16 @@ export class MisPublicaciones {
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly retirando = signal<number | null>(null);
+  protected readonly renovando = signal<number | null>(null);
+  /** Primero las vencidas, luego las que están por vencer y después el resto (sort es estable). */
+  protected readonly ordenadas = computed(() =>
+    [...this.publicaciones()].sort((a, b) => prioridad(a) - prioridad(b)),
+  );
+  protected readonly requierenAtencion = computed(
+    () => this.publicaciones().filter((p) => p.vencida || p.porVencer).length,
+  );
 
+  protected readonly vigencia = vigencia;
   protected readonly etiquetaOperacion = ETIQUETA_OPERACION;
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
   protected readonly precio = precio;
@@ -136,6 +177,25 @@ export class MisPublicaciones {
       error: (e) => {
         this.error.set(leerError(e).mensaje);
         this.cargando.set(false);
+      },
+    });
+  }
+
+  protected renovar(p: PublicacionResumen): void {
+    this.renovando.set(p.id);
+    this.error.set(null);
+    this.api.renovarPublicacion(p.id).subscribe({
+      next: (d) => {
+        this.publicaciones.update((lista) =>
+          lista.map((x) =>
+            x.id === p.id ? { ...x, venceEn: d.venceEn, vencida: d.vencida, porVencer: d.porVencer } : x,
+          ),
+        );
+        this.renovando.set(null);
+      },
+      error: (e) => {
+        this.error.set(leerError(e).mensaje);
+        this.renovando.set(null);
       },
     });
   }

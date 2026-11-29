@@ -26,6 +26,10 @@ nestly:
     # (las sesiones se pierden cada vez que reinicias la API).
     secreto: ${JWT_SECRET:}
     expiracion-horas: 168
+  publicaciones:
+    # Al vencer se ocultan del mapa (no se borran) hasta que el dueño las renueve
+    vigencia-dias: 60
+    aviso-dias: 7
   fotos:
     directorio: ${FOTOS_DIR:./data/fotos}
     max-por-publicacion: 8

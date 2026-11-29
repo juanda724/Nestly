@@ -44,10 +44,16 @@ public class PublicacionController {
         return servicio.delUsuario(UsuarioActual.de(jwt));
     }
 
-    /** Público: detalle con fotos y contacto. */
+    /** Público: detalle con fotos y contacto. Si está vencida, solo la ven su dueño y los administradores. */
     @GetMapping("/{id}")
-    public PublicacionDetalle obtener(@PathVariable Long id) {
-        return servicio.obtener(id);
+    public PublicacionDetalle obtener(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return servicio.obtener(id, jwt == null ? null : UsuarioActual.de(jwt));
+    }
+
+    /** Deja la publicación vigente otros 60 días desde hoy. */
+    @PostMapping("/{id}/renovar")
+    public PublicacionDetalle renovar(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return servicio.renovar(id, UsuarioActual.de(jwt));
     }
 
     @PostMapping

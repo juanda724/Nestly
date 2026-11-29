@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { TipoOperacion } from '@/lib/modelos';
-import { ETIQUETA_OPERACION } from '@/lib/formato';
+import { ETIQUETA_OPERACION, vigencia } from '@/lib/formato';
 import { colores, radio, radioPequeno } from '@/lib/tema';
 
 // ---------- Botón ----------
@@ -152,6 +152,19 @@ export function EtiquetaOperacion({ tipo }: { tipo: TipoOperacion }) {
   );
 }
 
+/** "Vigente hasta…", "Vence en 3 días" o "Venció…", con un punto verde, amarillo o rojo. */
+export function Vigencia({ publicacion }: { publicacion: { venceEn: string; vencida: boolean; porVencer: boolean } }) {
+  const v = vigencia(publicacion);
+  const color = v.estado === 'vencida' ? colores.error : v.estado === 'por-vencer' ? colores.avisoTexto : colores.textoSuave;
+  const punto = v.estado === 'vencida' ? colores.error : v.estado === 'por-vencer' ? '#f59e0b' : colores.exito;
+  return (
+    <View style={estilos.vigencia}>
+      <View style={[estilos.puntoVigencia, { backgroundColor: punto }]} />
+      <Text style={[estilos.textoVigencia, { color }]}>{v.texto}</Text>
+    </View>
+  );
+}
+
 export function Cargando({ texto }: { texto: string }) {
   return (
     <View style={estilos.centrado}>
@@ -256,6 +269,10 @@ export const estilos = StyleSheet.create({
 
   etiqueta: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   textoEtiqueta: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
+
+  vigencia: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  puntoVigencia: { width: 8, height: 8, borderRadius: 4 },
+  textoVigencia: { fontSize: 13, fontWeight: '600', flexShrink: 1 },
 
   centrado: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   panel: {

@@ -7,6 +7,16 @@
     @if (error(); as mensaje) {
       <div class="alerta alerta--error" role="alert">{{ mensaje }}</div>
     }
+    @if (p.vencida) {
+      <div class="alerta alerta--aviso aviso-vencida" role="status">
+        <span>Esta publicación venció y <strong>no aparece en el mapa</strong>. Solo tú puedes verla.</span>
+        @if (esPropia()) {
+          <button type="button" class="boton boton--primario boton--pequeno" [disabled]="renovando()" (click)="renovar()">
+            {{ renovando() ? 'Renovando...' : 'Renovar 60 días' }}
+          </button>
+        }
+      </div>
+    }
 
     <div class="detalle">
       <div class="detalle__principal">
@@ -129,7 +139,19 @@
         @if (puedeModificar()) {
           <section class="panel">
             <h2>{{ esPropia() ? 'Tu publicación' : 'Administración' }}</h2>
+            @let v = vigencia(p);
+            <p class="vigencia vigencia--{{ v.estado }}">{{ v.texto }}</p>
             <div class="acciones">
+              @if (esPropia() && (p.vencida || p.porVencer)) {
+                <button
+                  type="button"
+                  class="boton boton--primario boton--bloque"
+                  [disabled]="renovando()"
+                  (click)="renovar()"
+                >
+                  {{ renovando() ? 'Renovando...' : 'Renovar 60 días' }}
+                </button>
+              }
               @if (esPropia()) {
                 <a [routerLink]="['/publicaciones', p.id, 'editar']" class="boton boton--secundario boton--bloque"
                   >Editar publicación</a

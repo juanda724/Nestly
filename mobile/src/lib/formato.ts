@@ -96,6 +96,25 @@ export function celularValido(valor: string): boolean {
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
   'octubre', 'noviembre', 'diciembre'];
 
+export type EstadoVigencia = 'vigente' | 'por-vencer' | 'vencida';
+
+/** Estado y texto del vencimiento, por ejemplo "Vence en 3 días" o "Venció: no aparece en el mapa". */
+export function vigencia(p: { venceEn: string; vencida: boolean; porVencer: boolean }): {
+  estado: EstadoVigencia;
+  texto: string;
+} {
+  const fecha = fechaLarga(p.venceEn);
+  if (p.vencida) {
+    return { estado: 'vencida', texto: `Venció el ${fecha}: no aparece en el mapa` };
+  }
+  if (p.porVencer) {
+    const dias = Math.ceil((new Date(p.venceEn).getTime() - Date.now()) / 86_400_000);
+    const cuando = dias <= 1 ? 'Vence mañana' : `Vence en ${dias} días`;
+    return { estado: 'por-vencer', texto: `${cuando} (${fecha})` };
+  }
+  return { estado: 'vigente', texto: `Vigente hasta el ${fecha}` };
+}
+
 /** "27 de noviembre de 2026" */
 export function fechaLarga(iso: string): string {
   const f = new Date(iso);

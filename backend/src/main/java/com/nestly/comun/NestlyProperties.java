@@ -15,7 +15,15 @@ public record NestlyProperties(
         Cors cors,
         Admin admin,
         Geocodificacion geocodificacion,
-        Google google) {
+        Google google,
+        Publicaciones publicaciones) {
+
+    /**
+     * @param vigenciaDias días que una publicación permanece visible antes de vencer
+     * @param avisoDias    desde cuántos días antes del vencimiento se marca como "por vencer"
+     */
+    public record Publicaciones(int vigenciaDias, int avisoDias) {
+    }
 
     /** Client IDs de OAuth de Google (web, Android, iOS) aceptados como audiencia del token. */
     public record Google(List<String> clientIds) {

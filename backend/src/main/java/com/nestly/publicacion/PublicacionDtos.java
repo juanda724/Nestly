@@ -1,6 +1,7 @@
 package com.nestly.publicacion;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -114,13 +115,33 @@ public final class PublicacionDtos {
             Integer metrosCuadrados,
             Double latitud,
             Double longitud,
-            String fotoPortada) {
+            String fotoPortada,
+            Instant venceEn,
+            boolean vencida,
+            boolean porVencer) {
 
-        public static PublicacionResumen de(Publicacion p) {
+        public static PublicacionResumen de(Publicacion p, Vigencia vigencia) {
             String portada = p.getFotos().isEmpty() ? null : p.getFotos().getFirst().getUrl();
             return new PublicacionResumen(p.getId(), p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
                     p.getBarrio(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
-                    p.getLatitud(), p.getLongitud(), portada);
+                    p.getLatitud(), p.getLongitud(), portada,
+                    p.getVenceEn(), vigencia.vencida(p), vigencia.porVencer(p));
+        }
+    }
+
+    /**
+     * Estado de vigencia calculado en el servidor, para que la web y la app no dependan
+     * de la hora del dispositivo.
+     */
+    public record Vigencia(Instant ahora, int avisoDias) {
+
+        public boolean vencida(Publicacion p) {
+            return p.vencida(ahora);
+        }
+
+        /** Vigente, pero vence en los próximos días de aviso. */
+        public boolean porVencer(Publicacion p) {
+            return !vencida(p) && p.getVenceEn().isBefore(ahora.plus(avisoDias, ChronoUnit.DAYS));
         }
     }
 
@@ -154,16 +175,20 @@ public final class PublicacionDtos {
             Double longitud,
             List<FotoResponse> fotos,
             Instant creadoEn,
-            Instant actualizadoEn) {
+            Instant actualizadoEn,
+            Instant venceEn,
+            boolean vencida,
+            boolean porVencer) {
 
-        public static PublicacionDetalle de(Publicacion p) {
+        public static PublicacionDetalle de(Publicacion p, Vigencia vigencia) {
             return new PublicacionDetalle(p.getId(), p.getPropietario().getId(),
                     p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
                     p.getContactoNombre(), p.getContactoTelefono(), p.getContactoEmail(), p.getBarrio(), p.getDireccion(),
                     p.getNombreConjunto(), p.getPiso(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
                     p.getServiciosIncluidos(), p.getDescripcion(), p.getLatitud(), p.getLongitud(),
                     p.getFotos().stream().map(FotoResponse::de).toList(),
-                    p.getCreadoEn(), p.getActualizadoEn());
+                    p.getCreadoEn(), p.getActualizadoEn(),
+                    p.getVenceEn(), vigencia.vencida(p), vigencia.porVencer(p));
         }
     }
 }

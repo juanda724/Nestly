@@ -1,5 +1,6 @@
 package com.nestly;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -14,9 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
+import com.nestly.publicacion.PublicacionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +33,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
@@ -219,10 +225,105 @@ class NestlyApiTest {
     void adminPuedeRetirarPublicacionesAjenas() throws Exception {
         String dueno = registrar(correoAleatorio());
         Integer id = crearPublicacion(dueno);
-        String admin = registrar("admin@nestly.test");
+        String admin = tokenAdmin();
 
         mvc.perform(delete("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
                 .andExpect(status().isNoContent());
+    }
+
+    // ---------- Vencimiento ----------
+
+    @Autowired
+    PublicacionRepository repositorio;
+
+    @Autowired
+    TransactionTemplate transaccion;
+
+    /** Simula el paso del tiempo cambiando directamente la fecha de vencimiento. */
+    private void venceEn(Integer id, Instant fecha) {
+        transaccion.executeWithoutResult(s -> repositorio.findById(id.longValue()).orElseThrow().vigenteHasta(fecha));
+    }
+
+    private static Instant leerFecha(String json, String ruta) {
+        return Instant.parse(JsonPath.read(json, ruta));
+    }
+
+    @Test
+    void unaPublicacionNuevaQuedaVigente60Dias() throws Exception {
+        String token = registrar(correoAleatorio());
+        String json = mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(publicacionJson("ARRIENDO", 4.5339, -75.6811, "true")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vencida").value(false))
+                .andExpect(jsonPath("$.porVencer").value(false))
+                .andReturn().getResponse().getContentAsString();
+
+        Duration restante = Duration.between(Instant.now(), leerFecha(json, "$.venceEn"));
+        assertThat(restante).isBetween(Duration.ofDays(60).minusMinutes(1), Duration.ofDays(60));
+    }
+
+    @Test
+    void unaPublicacionVencidaSeOcultaPeroElDuenoLaVe() throws Exception {
+        String dueno = registrar(correoAleatorio());
+        String otro = registrar(correoAleatorio());
+        String admin = tokenAdmin();
+        Integer id = crearPublicacion(dueno);
+        venceEn(id, Instant.now().minus(1, ChronoUnit.HOURS));
+
+        mvc.perform(get("/api/publicaciones"))
+                .andExpect(jsonPath("$[*].id", not(hasItem(id))));
+        mvc.perform(get("/api/publicaciones/" + id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("La publicación no existe o ya venció"));
+        mvc.perform(get("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + otro))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vencida").value(true));
+        mvc.perform(get("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/publicaciones/mias").header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].vencida").value(hasItem(true)));
+    }
+
+    @Test
+    void seMarcaPorVencerLaUltimaSemana() throws Exception {
+        String dueno = registrar(correoAleatorio());
+        Integer id = crearPublicacion(dueno);
+        venceEn(id, Instant.now().plus(3, ChronoUnit.DAYS));
+
+        mvc.perform(get("/api/publicaciones/mias").header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].porVencer").value(hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")].vencida").value(hasItem(false)));
+        // Todavía aparece en el mapa
+        mvc.perform(get("/api/publicaciones")).andExpect(jsonPath("$[*].id", hasItem(id)));
+    }
+
+    @Test
+    void renovarLaVuelveAMostrarYNoAcumulaDias() throws Exception {
+        String dueno = registrar(correoAleatorio());
+        String otro = registrar(correoAleatorio());
+        Integer id = crearPublicacion(dueno);
+        venceEn(id, Instant.now().minus(5, ChronoUnit.DAYS));
+
+        mvc.perform(post("/api/publicaciones/" + id + "/renovar")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/publicaciones/" + id + "/renovar").header(HttpHeaders.AUTHORIZATION, "Bearer " + otro))
+                .andExpect(status().isForbidden());
+
+        String primera = mvc.perform(post("/api/publicaciones/" + id + "/renovar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.vencida").value(false))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(get("/api/publicaciones")).andExpect(jsonPath("$[*].id", hasItem(id)));
+
+        String segunda = mvc.perform(post("/api/publicaciones/" + id + "/renovar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno))
+                .andReturn().getResponse().getContentAsString();
+        Duration diferencia = Duration.between(leerFecha(primera, "$.venceEn"), leerFecha(segunda, "$.venceEn"));
+        assertThat(diferencia).isLessThan(Duration.ofMinutes(1));
     }
 
     // ---------- Geocodificación ----------
@@ -306,6 +407,15 @@ class NestlyApiTest {
                         .content(publicacionJson("ARRIENDO", 4.5339, -75.6811, "false")))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    /** La cuenta admin@nestly.test puede existir ya por otra prueba del mismo contexto. */
+    private String tokenAdmin() throws Exception {
+        var login = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "admin@nestly.test", "password": "clave-segura-123"}"""))
+                .andReturn().getResponse();
+        return login.getStatus() == 200 ? JsonPath.read(login.getContentAsString(), "$.token") : registrar("admin@nestly.test");
     }
 
     private String registrar(String email) throws Exception {

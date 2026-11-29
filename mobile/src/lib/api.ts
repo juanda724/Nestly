@@ -112,6 +112,10 @@ export const api = {
   actualizarPublicacion: (id: number, datos: PublicacionRequest) =>
     solicitud<PublicacionDetalle>(`/api/publicaciones/${id}`, { metodo: 'PUT', cuerpo: datos }),
 
+  /** Deja la publicación vigente otros 60 días desde hoy. */
+  renovarPublicacion: (id: number) =>
+    solicitud<PublicacionDetalle>(`/api/publicaciones/${id}/renovar`, { metodo: 'POST' }),
+
   eliminarPublicacion: (id: number) => solicitud<void>(`/api/publicaciones/${id}`, { metodo: 'DELETE' }),
 
   subirFotos: (id: number, fotos: FotoLocal[]) => {

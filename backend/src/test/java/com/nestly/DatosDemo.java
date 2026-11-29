@@ -9,6 +9,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import javax.imageio.ImageIO;
@@ -104,7 +106,11 @@ public class DatosDemo implements ApplicationRunner {
                         "Primer piso con patio de ropas independiente. Administración incluida.",
                         4.5120, -75.6900, new Color(0x059669)));
 
+        // Para ver todos los estados: la 2.ª ya venció (no sale en el mapa) y la 5.ª vence en 3 días
+        Instant ahora = Instant.now();
+        int numero = 0;
         for (Ejemplo e : ejemplos) {
+            numero++;
             Publicacion p = new Publicacion(demo);
             p.setTipoOperacion(e.operacion());
             p.setTipoInmueble(e.inmueble());
@@ -130,6 +136,11 @@ public class DatosDemo implements ApplicationRunner {
                 String archivo = fotos.guardar(imagen(e.color(), i == 2), TipoImagen.PNG);
                 p.getFotos().add(new Foto(p, archivo, i));
             }
+            p.vigenteHasta(switch (numero) {
+                case 2 -> ahora.minus(2, ChronoUnit.DAYS);
+                case 5 -> ahora.plus(3, ChronoUnit.DAYS);
+                default -> ahora.plus(60, ChronoUnit.DAYS);
+            });
             publicaciones.save(p);
         }
         log.info("Modo demo: {} publicaciones de ejemplo. Cuentas: demo@nestly.co y admin@nestly.co (clave {})",

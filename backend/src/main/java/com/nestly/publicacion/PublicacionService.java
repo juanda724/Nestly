@@ -1,5 +1,7 @@
 package com.nestly.publicacion;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import com.nestly.comun.NestlyProperties;
@@ -11,6 +13,7 @@ import com.nestly.publicacion.Publicacion.TipoOperacion;
 import com.nestly.publicacion.PublicacionDtos.PublicacionDetalle;
 import com.nestly.publicacion.PublicacionDtos.PublicacionRequest;
 import com.nestly.publicacion.PublicacionDtos.PublicacionResumen;
+import com.nestly.publicacion.PublicacionDtos.Vigencia;
 import com.nestly.usuario.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,33 +36,51 @@ public class PublicacionService {
         this.props = props;
     }
 
+    /** Público: solo las publicaciones vigentes aparecen en el mapa. */
     @Transactional(readOnly = true)
     public List<PublicacionResumen> listar(TipoOperacion tipo) {
+        Vigencia vigencia = vigenciaActual();
         List<Publicacion> resultado = tipo == null
-                ? publicaciones.findAllByOrderByCreadoEnDesc()
-                : publicaciones.findByTipoOperacionOrderByCreadoEnDesc(tipo);
-        return resultado.stream().map(PublicacionResumen::de).toList();
+                ? publicaciones.findByVenceEnAfterOrderByCreadoEnDesc(vigencia.ahora())
+                : publicaciones.findByTipoOperacionAndVenceEnAfterOrderByCreadoEnDesc(tipo, vigencia.ahora());
+        return resultado.stream().map(p -> PublicacionResumen.de(p, vigencia)).toList();
     }
 
+    /**
+     * Público. Una publicación vencida solo la ven su dueño y los administradores;
+     * para los demás es como si no existiera.
+     *
+     * @param actual quien consulta, o null si no inició sesión
+     */
     @Transactional(readOnly = true)
-    public PublicacionDetalle obtener(Long id) {
-        return PublicacionDetalle.de(buscar(id));
+    public PublicacionDetalle obtener(Long id, UsuarioActual actual) {
+        Vigencia vigencia = vigenciaActual();
+        Publicacion publicacion = buscar(id);
+        boolean puedeVerla = actual != null && actual.puedeModificar(publicacion.getPropietario().getId());
+        if (vigencia.vencida(publicacion) && !puedeVerla) {
+            throw NestlyException.noEncontrado("La publicación no existe o ya venció");
+        }
+        return PublicacionDetalle.de(publicacion, vigencia);
     }
 
+    /** Todas las del usuario, también las vencidas, para que pueda renovarlas. */
     @Transactional(readOnly = true)
     public List<PublicacionResumen> delUsuario(UsuarioActual actual) {
+        Vigencia vigencia = vigenciaActual();
         return publicaciones.findByPropietarioIdOrderByCreadoEnDesc(actual.id()).stream()
-                .map(PublicacionResumen::de).toList();
+                .map(p -> PublicacionResumen.de(p, vigencia)).toList();
     }
 
     @Transactional
     public PublicacionDetalle crear(PublicacionRequest req, UsuarioActual actual) {
         var propietario = usuarios.findById(actual.id())
                 .orElseThrow(() -> NestlyException.noAutorizado("Tu sesión ya no es válida. Inicia sesión de nuevo."));
+        Vigencia vigencia = vigenciaActual();
         Publicacion publicacion = new Publicacion(propietario);
         aplicar(publicacion, req);
+        publicacion.vigenteHasta(nuevoVencimiento(vigencia.ahora()));
         publicaciones.save(publicacion);
-        return PublicacionDetalle.de(publicacion);
+        return PublicacionDetalle.de(publicacion, vigencia);
     }
 
     @Transactional
@@ -67,7 +88,28 @@ public class PublicacionService {
         Publicacion publicacion = buscarParaModificar(id, actual);
         aplicar(publicacion, req);
         publicaciones.flush(); // para que actualizadoEn salga con el valor nuevo
-        return PublicacionDetalle.de(publicacion);
+        return PublicacionDetalle.de(publicacion, vigenciaActual());
+    }
+
+    /**
+     * Deja la publicación vigente otros días de vigencia contados desde ahora.
+     * No se acumulan: renovar varias veces seguidas no extiende más allá de ese plazo.
+     */
+    @Transactional
+    public PublicacionDetalle renovar(Long id, UsuarioActual actual) {
+        Publicacion publicacion = buscarParaModificar(id, actual);
+        Vigencia vigencia = vigenciaActual();
+        publicacion.vigenteHasta(nuevoVencimiento(vigencia.ahora()));
+        publicaciones.flush();
+        return PublicacionDetalle.de(publicacion, vigencia);
+    }
+
+    private Vigencia vigenciaActual() {
+        return new Vigencia(Instant.now(), props.publicaciones().avisoDias());
+    }
+
+    private Instant nuevoVencimiento(Instant desde) {
+        return desde.plus(props.publicaciones().vigenciaDias(), ChronoUnit.DAYS);
     }
 
     /** El dueño (o un admin) quita la publicación, por ejemplo cuando ya se arrendó o vendió. */

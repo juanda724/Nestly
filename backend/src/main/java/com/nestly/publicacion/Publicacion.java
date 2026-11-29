@@ -102,6 +102,10 @@ public class Publicacion {
     @Column(name = "actualizado_en", nullable = false)
     private Instant actualizadoEn;
 
+    /** Desde este momento la publicación deja de mostrarse en el mapa hasta que el dueño la renueve. */
+    @Column(name = "vence_en", nullable = false)
+    private Instant venceEn;
+
     protected Publicacion() {
     }
 
@@ -197,4 +201,11 @@ public class Publicacion {
     public Instant getCreadoEn() { return creadoEn; }
 
     public Instant getActualizadoEn() { return actualizadoEn; }
+
+    public Instant getVenceEn() { return venceEn; }
+
+    /** Deja la publicación vigente hasta la fecha indicada (al crearla o al renovarla). */
+    public void vigenteHasta(Instant fecha) { this.venceEn = fecha; }
+
+    public boolean vencida(Instant ahora) { return !venceEn.isAfter(ahora); }
 }

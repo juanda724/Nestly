@@ -46,6 +46,10 @@ export interface PublicacionResumen {
   latitud: number;
   longitud: number;
   fotoPortada: string | null;
+  /** Fecha de vencimiento (ISO). Vencida = ya no aparece en el mapa. */
+  venceEn: string;
+  vencida: boolean;
+  porVencer: boolean;
 }
 
 export interface PublicacionDetalle {
@@ -71,6 +75,9 @@ export interface PublicacionDetalle {
   fotos: Foto[];
   creadoEn: string;
   actualizadoEn: string;
+  venceEn: string;
+  vencida: boolean;
+  porVencer: boolean;
 }
 
 export interface PublicacionRequest {

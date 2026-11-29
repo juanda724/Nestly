@@ -17,7 +17,7 @@ Plataforma para consultar en un mapa las casas y apartamentos disponibles en **a
 
 ## Inicio rápido (modo demo)
 
-El modo demo ejecuta la API con una base de datos H2 en memoria y datos de ejemplo en Armenia, sin necesidad de PostgreSQL. Los datos se reinician cada vez que se detiene la API.
+El modo demo ejecuta la API con una base de datos H2 en memoria y datos de ejemplo en Armenia, sin necesidad de PostgreSQL. Los datos se reinician cada vez que se detiene la API. Entre los ejemplos hay una publicación vencida y otra que vence en 3 días, para ver todos los estados de vigencia.
 
 En una terminal:
 
@@ -108,7 +108,8 @@ La aplicación se abre en el celular con **Expo Go**, escaneando el código QR q
 - Detalle del inmueble con galería de fotos, características, ubicación y botón de contacto por WhatsApp con un mensaje predefinido.
 - Registro e inicio de sesión con correo y contraseña o con Google. La consulta y el contacto no requieren cuenta.
 - Formulario de publicación con búsqueda de dirección, pin arrastrable, carga de hasta 8 fotos y contacto precargado desde el perfil. El correo de contacto es opcional.
-- Gestión de publicaciones propias: edición y retiro cuando el inmueble se arrienda o se vende.
+- Gestión de publicaciones propias: edición, renovación y retiro cuando el inmueble se arrienda o se vende.
+- Vencimiento a los 60 días: las publicaciones vencidas dejan de mostrarse en el mapa hasta que el propietario las renueva.
 - Moderación: el administrador puede eliminar cualquier publicación desde su página de detalle.
 
 ## Pruebas
@@ -137,7 +138,8 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 | GET    | `/api/usuarios/me`                       | Autenticado            | Perfil del usuario autenticado |
 | PUT    | `/api/usuarios/me`                       | Autenticado            | Actualización de nombre y celular |
 | GET    | `/api/publicaciones?tipo=ARRIENDO`       | Público                | Publicaciones para el mapa (`tipo` opcional: `ARRIENDO` o `VENTA`) |
-| GET    | `/api/publicaciones/{id}`                | Público                | Detalle con fotos y datos de contacto |
+| GET    | `/api/publicaciones/{id}`                | Público                | Detalle con fotos y datos de contacto. Si está vencida, solo la ven el propietario y los administradores |
+| POST   | `/api/publicaciones/{id}/renovar`        | Propietario            | Deja la publicación vigente 60 días más, contados desde la renovación |
 | GET    | `/api/publicaciones/mias`                | Autenticado            | Publicaciones del usuario autenticado |
 | POST   | `/api/publicaciones`                     | Autenticado            | Creación de una publicación |
 | PUT    | `/api/publicaciones/{id}`                | Propietario            | Edición de una publicación |
@@ -156,6 +158,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 - **Celulares.** Se aceptan números colombianos de 10 dígitos que inician con 3. El contacto se realiza mediante enlaces `https://wa.me/57<celular>`.
 - **Precios.** Se expresan en pesos colombianos, sin decimales. En arriendo corresponden al valor mensual.
 - **Fotos.** Hasta 8 por publicación. Al guardarlas, la API las reduce a un lado mayor de 1600 px en JPG (calidad 82 %), respetando la orientación EXIF de los celulares. Una foto de 4 a 8 MB queda en unos cientos de KB, lo que acelera la carga y ahorra datos móviles. Las zonas transparentes de los PNG quedan blancas y se rechazan imágenes de más de 50 megapíxeles.
+- **Vencimiento.** Cada publicación queda vigente 60 días desde que se crea o se renueva (`nestly.publicaciones.vigencia-dias`). Al vencer no se borra: deja de aparecer en el mapa, en la lista y en su página pública, y el propietario la sigue viendo en "Mis publicaciones" para renovarla o eliminarla. Desde 7 días antes (`aviso-dias`) se marca como "por vencer". Las renovaciones no se acumulan: siempre cuentan 60 días desde el momento de renovar. El estado lo calcula la API, para no depender de la hora del dispositivo.
 
 ## Inicio de sesión con Google
 
@@ -197,5 +200,5 @@ Expo Go no permite el inicio de sesión con Google, porque Google exige que la a
 ## Trabajo futuro
 
 - Inicio de sesión con Google en la aplicación móvil (requiere una *development build*).
-- Vencimiento de publicaciones a los 60 días, con renovación manual.
+- Aviso por correo electrónico antes del vencimiento de una publicación.
 - Filtros adicionales por precio, número de habitaciones y barrio.
