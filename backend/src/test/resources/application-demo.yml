@@ -9,6 +9,14 @@ nestly:
     secreto: secreto-del-modo-demo-no-usar-en-produccion
   fotos:
     directorio: target/fotos-demo
+  avisos:
+    # Al arrancar se avisa de la publicación de ejemplo que vence en 3 días (sin SMTP queda como archivo)
+    al-iniciar: true
+  correo:
+    carpeta-pruebas: target/correos-demo
+    # Las cuentas de ejemplo (demo@nestly.co) no son direcciones nuestras: con SMTP configurado,
+    # solo se envían correos reales si CORREO_REDIRIGIR_A indica a dónde
+    exigir-redireccion: true
   google:
     # Client ID público del proyecto Nestly en Google Cloud (el mismo de web/src/app/core/config.ts)
     client-ids: ${GOOGLE_CLIENT_IDS:863507217941-5pl06q9pnt1kpgmt1hlfad9g2tlgc40u.apps.googleusercontent.com}

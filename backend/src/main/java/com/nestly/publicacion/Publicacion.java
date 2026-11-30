@@ -106,6 +106,10 @@ public class Publicacion {
     @Column(name = "vence_en", nullable = false)
     private Instant venceEn;
 
+    /** Vencimiento para el que ya se envió el aviso por correo (null si nunca se avisó). */
+    @Column(name = "aviso_vencimiento_para")
+    private Instant avisoVencimientoPara;
+
     protected Publicacion() {
     }
 
@@ -208,4 +212,9 @@ public class Publicacion {
     public void vigenteHasta(Instant fecha) { this.venceEn = fecha; }
 
     public boolean vencida(Instant ahora) { return !venceEn.isAfter(ahora); }
+
+    /** Marca que el dueño ya fue avisado del vencimiento actual. */
+    public void marcarAvisoVencimiento() { this.avisoVencimientoPara = venceEn; }
+
+    public Instant getAvisoVencimientoPara() { return avisoVencimientoPara; }
 }

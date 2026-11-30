@@ -16,7 +16,35 @@ public record NestlyProperties(
         Admin admin,
         Geocodificacion geocodificacion,
         Google google,
-        Publicaciones publicaciones) {
+        Publicaciones publicaciones,
+        Correo correo,
+        Avisos avisos) {
+
+    /**
+     * @param remitente      dirección que aparece como remitente
+     * @param urlWeb         dirección de la web, para los enlaces de los correos
+     * @param carpetaPruebas    sin servidor SMTP, los correos se guardan aquí como .html en vez de enviarse
+     * @param redirigirA        si tiene valor, TODOS los correos se envían a esta dirección (para pruebas)
+     * @param exigirRedireccion con SMTP pero sin redirigirA, no se envía nada real (modo demo, cuentas ficticias)
+     */
+    public record Correo(String remitente, String urlWeb, String carpetaPruebas, Smtp smtp,
+                         String redirigirA, boolean exigirRedireccion) {
+
+        public record Smtp(String host, int puerto, String usuario, String clave) {
+
+            public boolean configurado() {
+                return host != null && !host.isBlank();
+            }
+        }
+    }
+
+    /**
+     * @param cron       cuándo se revisan las publicaciones por vencer ("-" lo desactiva)
+     * @param zona       zona horaria del cron
+     * @param alIniciar  revisar también al arrancar la API (útil en el modo demo)
+     */
+    public record Avisos(String cron, String zona, boolean alIniciar) {
+    }
 
     /**
      * @param vigenciaDias días que una publicación permanece visible antes de vencer

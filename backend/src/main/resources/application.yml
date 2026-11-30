@@ -30,6 +30,24 @@ nestly:
     # Al vencer se ocultan del mapa (no se borran) hasta que el dueño las renueve
     vigencia-dias: 60
     aviso-dias: 7
+  avisos:
+    # Revisión diaria de publicaciones por vencer: todos los días a las 9:00 a. m. de Colombia
+    cron: "0 0 9 * * *"
+    zona: America/Bogota
+    al-iniciar: false
+  correo:
+    remitente: ${CORREO_REMITENTE:Nestly <no-responder@nestly.local>}
+    url-web: ${NESTLY_URL_WEB:http://localhost:4200}
+    # Sin SMTP_HOST los correos no se envían: se guardan aquí como .html para revisarlos
+    carpeta-pruebas: ${CORREOS_DIR:./data/correos}
+    # Para pruebas: si tiene valor, TODOS los correos se envían a esta dirección
+    redirigir-a: ${CORREO_REDIRIGIR_A:}
+    exigir-redireccion: false
+    smtp:
+      host: ${SMTP_HOST:}
+      puerto: ${SMTP_PORT:587}
+      usuario: ${SMTP_USER:}
+      clave: ${SMTP_PASSWORD:}
   fotos:
     directorio: ${FOTOS_DIR:./data/fotos}
     max-por-publicacion: 8

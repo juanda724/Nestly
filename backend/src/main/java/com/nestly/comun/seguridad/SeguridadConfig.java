@@ -54,6 +54,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/registro", "/api/auth/login", "/api/auth/google")
                         .permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(convertidorJwt())));
         return http.build();

@@ -11,3 +11,7 @@ nestly:
     directorio: target/fotos-prueba
   admin:
     emails: admin@nestly.test
+  avisos:
+    cron: "-" # las pruebas lanzan la revisión a mano
+  correo:
+    carpeta-pruebas: target/correos-prueba

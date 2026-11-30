@@ -71,6 +71,11 @@ $env:NESTLY_ADMIN_EMAILS = "admin@ejemplo.com"
 | `NESTLY_ADMIN_EMAILS` | Correos con rol de administrador, separados por coma (opcional)  | ninguno           |
 | `FOTOS_DIR`           | Directorio donde se almacenan las fotos                           | `backend/data/fotos` |
 | `GOOGLE_CLIENT_IDS`   | Client IDs de OAuth de Google aceptados, separados por coma. Vacío desactiva el inicio de sesión con Google | ninguno |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Servidor de correo para los avisos de vencimiento. Sin `SMTP_HOST`, los correos se guardan como archivos en lugar de enviarse | ninguno, `587` |
+| `CORREO_REMITENTE`    | Remitente de los correos                                          | `Nestly <no-responder@nestly.local>` |
+| `NESTLY_URL_WEB`      | Dirección de la web, usada en los enlaces de los correos          | `http://localhost:4200` |
+| `CORREOS_DIR`         | Carpeta donde se guardan los correos cuando no hay SMTP           | `backend/data/correos` |
+| `CORREO_REDIRIGIR_A`  | Para pruebas: envía todos los correos a esta dirección e indica el destinatario original en el asunto. Obligatorio en modo demo para enviar correos reales | ninguno |
 
 ### 3. Ejecución
 
@@ -140,6 +145,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 | GET    | `/api/publicaciones?tipo=ARRIENDO`       | Público                | Publicaciones para el mapa (`tipo` opcional: `ARRIENDO` o `VENTA`) |
 | GET    | `/api/publicaciones/{id}`                | Público                | Detalle con fotos y datos de contacto. Si está vencida, solo la ven el propietario y los administradores |
 | POST   | `/api/publicaciones/{id}/renovar`        | Propietario            | Deja la publicación vigente 60 días más, contados desde la renovación |
+| POST   | `/api/admin/avisos-vencimiento`          | Administrador          | Ejecuta en el momento la revisión de avisos por correo (normalmente es diaria) |
 | GET    | `/api/publicaciones/mias`                | Autenticado            | Publicaciones del usuario autenticado |
 | POST   | `/api/publicaciones`                     | Autenticado            | Creación de una publicación |
 | PUT    | `/api/publicaciones/{id}`                | Propietario            | Edición de una publicación |
@@ -159,6 +165,58 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 - **Precios.** Se expresan en pesos colombianos, sin decimales. En arriendo corresponden al valor mensual.
 - **Fotos.** Hasta 8 por publicación. Al guardarlas, la API las reduce a un lado mayor de 1600 px en JPG (calidad 82 %), respetando la orientación EXIF de los celulares. Una foto de 4 a 8 MB queda en unos cientos de KB, lo que acelera la carga y ahorra datos móviles. Las zonas transparentes de los PNG quedan blancas y se rechazan imágenes de más de 50 megapíxeles.
 - **Vencimiento.** Cada publicación queda vigente 60 días desde que se crea o se renueva (`nestly.publicaciones.vigencia-dias`). Al vencer no se borra: deja de aparecer en el mapa, en la lista y en su página pública, y el propietario la sigue viendo en "Mis publicaciones" para renovarla o eliminarla. Desde 7 días antes (`aviso-dias`) se marca como "por vencer". Las renovaciones no se acumulan: siempre cuentan 60 días desde el momento de renovar. El estado lo calcula la API, para no depender de la hora del dispositivo.
+
+## Aviso por correo antes del vencimiento
+
+Todos los días a las 9:00 a. m. (hora de Colombia), la API revisa las publicaciones que vencen en los próximos 7 días y envía un correo al dueño, a la dirección de su cuenta, con la lista de publicaciones y un enlace a "Mis publicaciones".
+
+- Se envía un solo correo por persona, aunque tenga varias publicaciones por vencer.
+- Cada vencimiento se avisa una sola vez. Si la publicación se renueva, se vuelve a avisar cuando esté cerca del nuevo vencimiento.
+- Si un envío falla, la publicación no se marca como avisada y se reintenta en la revisión siguiente.
+- El horario se configura en `nestly.avisos.cron` (`"-"` lo desactiva). Un administrador puede ejecutar la revisión en el momento con `POST /api/admin/avisos-vencimiento`.
+
+### Sin servidor de correo (desarrollo)
+
+Si `SMTP_HOST` no está definido, los correos **no se envían**: se guardan como archivos `.html` en `backend/data/correos` (en el modo demo, en `backend/target/correos-demo`) y se pueden abrir en el navegador. Así se evita enviar correos reales por accidente mientras se prueba. El modo demo ejecuta la revisión al arrancar, por lo que genera el aviso de la publicación de ejemplo que vence en 3 días.
+
+### Con servidor de correo
+
+Para enviar correos reales se definen estas variables antes de iniciar la API. Dos opciones gratuitas para un proyecto pequeño (los límites dependen de las condiciones vigentes de cada servicio):
+
+**Gmail** (requiere verificación en dos pasos y una *contraseña de aplicación*, que se crea en https://myaccount.google.com/apppasswords):
+
+```powershell
+$env:SMTP_HOST = "smtp.gmail.com"
+$env:SMTP_PORT = "587"
+$env:SMTP_USER = "cuenta@gmail.com"
+$env:CORREO_REMITENTE = "Nestly <cuenta@gmail.com>"
+```
+
+La contraseña de aplicación se ingresa con `Read-Host` para que no quede guardada en el historial de la terminal:
+
+```powershell
+$clave = Read-Host "Contraseña de aplicación de Gmail" -AsSecureString; $env:SMTP_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($clave))
+```
+
+Gmail muestra la contraseña en cuatro grupos separados por espacios; la API acepta el valor con o sin ellos. Gmail siempre envía desde la cuenta autenticada, por lo que el remitente debe ser esa misma dirección.
+
+**Prueba en modo demo:** las cuentas de ejemplo usan direcciones que no son propias (`demo@nestly.co`), así que en modo demo solo se envían correos reales si además se define `CORREO_REDIRIGIR_A`. Con esa variable, el aviso de la publicación de ejemplo llega a la dirección indicada al iniciar la API:
+
+```powershell
+$env:CORREO_REDIRIGIR_A = "cuenta@gmail.com"
+```
+
+**Brevo** (servicio de envío de correos con plan gratuito; requiere crear una cuenta y verificar el remitente):
+
+```powershell
+$env:SMTP_HOST = "smtp-relay.brevo.com"
+$env:SMTP_PORT = "587"
+$env:SMTP_USER = "usuario-smtp-de-brevo"
+$env:SMTP_PASSWORD = "clave-smtp-de-brevo"
+$env:CORREO_REMITENTE = "Nestly <correo-verificado@ejemplo.com>"
+```
+
+Las credenciales SMTP son secretas: se definen como variables de entorno y nunca se escriben en el código ni en el repositorio.
 
 ## Inicio de sesión con Google
 
@@ -200,5 +258,5 @@ Expo Go no permite el inicio de sesión con Google, porque Google exige que la a
 ## Trabajo futuro
 
 - Inicio de sesión con Google en la aplicación móvil (requiere una *development build*).
-- Aviso por correo electrónico antes del vencimiento de una publicación.
+- Enlace en el correo de aviso para renovar la publicación sin iniciar sesión.
 - Filtros adicionales por precio, número de habitaciones y barrio.
