@@ -11,9 +11,9 @@ import {
   ViewStyle,
 } from 'react-native';
 
-import { TipoOperacion } from '@/lib/modelos';
-import { ETIQUETA_OPERACION, vigencia } from '@/lib/formato';
-import { colores, radio, radioPequeno } from '@/lib/tema';
+import { Categoria } from '@/lib/modelos';
+import { ETIQUETA_CATEGORIA, vigencia } from '@/lib/formato';
+import { ESTILO_ETIQUETA, colores, radio, radioPequeno } from '@/lib/tema';
 
 // ---------- Botón ----------
 
@@ -141,12 +141,13 @@ export function Alerta({ tipo, children }: { tipo: 'error' | 'exito' | 'aviso'; 
   );
 }
 
-export function EtiquetaOperacion({ tipo }: { tipo: TipoOperacion }) {
-  const arriendo = tipo === 'ARRIENDO';
+/** Distintivo de color: Arriendo (azul), Venta (rojo) o Habitación (morado). */
+export function EtiquetaCategoria({ categoria }: { categoria: Categoria }) {
+  const estilo = ESTILO_ETIQUETA[categoria];
   return (
-    <View style={[estilos.etiqueta, { backgroundColor: arriendo ? colores.arriendoSuave : colores.ventaSuave }]}>
-      <Text style={[estilos.textoEtiqueta, { color: arriendo ? colores.arriendoTexto : colores.ventaTexto }]}>
-        {ETIQUETA_OPERACION[tipo].toUpperCase()}
+    <View style={[estilos.etiqueta, { backgroundColor: estilo.fondo }]}>
+      <Text style={[estilos.textoEtiqueta, { color: estilo.texto }]}>
+        {ETIQUETA_CATEGORIA[categoria].toUpperCase()}
       </Text>
     </View>
   );

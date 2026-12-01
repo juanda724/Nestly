@@ -1,5 +1,5 @@
 import { API_URL } from '../core/config';
-import { PublicacionDetalle, TipoInmueble, TipoOperacion } from '../core/modelos';
+import { Categoria, PublicacionDetalle, QuienVive, TipoInmueble, TipoOperacion } from '../core/modelos';
 
 const PESOS = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -16,7 +16,29 @@ export const ETIQUETA_INMUEBLE: Record<TipoInmueble, string> = {
   CASA: 'Casa',
   APARTAMENTO: 'Apartamento',
   APARTAESTUDIO: 'Apartaestudio',
+  HABITACION: 'Habitación',
 };
+
+/** Etiqueta del filtro y del distintivo de color de cada publicación. */
+export const ETIQUETA_CATEGORIA: Record<Categoria, string> = {
+  ARRIENDO: 'Arriendo',
+  VENTA: 'Venta',
+  HABITACION: 'Habitación',
+};
+
+export const ETIQUETA_QUIEN_VIVE: Record<QuienVive, string> = {
+  PROPIETARIO: 'El propietario',
+  FAMILIA: 'Una familia',
+  ESTUDIANTES: 'Estudiantes',
+  TRABAJADORES: 'Trabajadores o profesionales',
+  MIXTO: 'Estudiantes y trabajadores',
+};
+
+/** "la habitación", "el apartamento": para armar frases como "vi en Nestly la casa en arriendo". */
+function inmuebleConArticulo(tipo: TipoInmueble): string {
+  const nombre = ETIQUETA_INMUEBLE[tipo].toLowerCase();
+  return tipo === 'CASA' || tipo === 'HABITACION' ? `la ${nombre}` : `el ${nombre}`;
+}
 
 /** "$ 1.200.000" */
 export function pesos(valor: number): string {
@@ -33,16 +55,38 @@ export function urlFoto(ruta: string): string {
   return API_URL + ruta;
 }
 
-/** "3 hab. · 2 baños · 75 m²" */
+/**
+ * "3 habitaciones · 2 baños · 75 m²" para casas y apartamentos;
+ * "Baño privado · Amoblada · 2 disponibles" para habitaciones.
+ */
 export function caracteristicas(p: {
-  habitaciones: number;
-  banos: number;
+  tipoInmueble?: TipoInmueble;
+  habitaciones: number | null;
+  banos: number | null;
   metrosCuadrados: number | null;
+  banoPrivado?: boolean | null;
+  amoblada?: boolean | null;
+  habitacionesDisponibles?: number | null;
 }): string {
-  const partes = [
-    `${p.habitaciones} ${p.habitaciones === 1 ? 'habitación' : 'habitaciones'}`,
-    `${p.banos} ${p.banos === 1 ? 'baño' : 'baños'}`,
-  ];
+  const partes: string[] = [];
+  if (p.tipoInmueble === 'HABITACION') {
+    if (p.banoPrivado != null) {
+      partes.push(p.banoPrivado ? 'Baño privado' : 'Baño compartido');
+    }
+    if (p.amoblada != null) {
+      partes.push(p.amoblada ? 'Amoblada' : 'Sin amoblar');
+    }
+    if (p.habitacionesDisponibles != null && p.habitacionesDisponibles > 1) {
+      partes.push(`${p.habitacionesDisponibles} disponibles`);
+    }
+  } else {
+    if (p.habitaciones != null) {
+      partes.push(`${p.habitaciones} ${p.habitaciones === 1 ? 'habitación' : 'habitaciones'}`);
+    }
+    if (p.banos != null) {
+      partes.push(`${p.banos} ${p.banos === 1 ? 'baño' : 'baños'}`);
+    }
+  }
   if (p.metrosCuadrados) {
     partes.push(`${p.metrosCuadrados} m²`);
   }
@@ -51,10 +95,9 @@ export function caracteristicas(p: {
 
 /** Enlace que abre WhatsApp con un mensaje ya escrito para el dueño. */
 export function enlaceWhatsapp(p: PublicacionDetalle): string {
-  const inmueble = ETIQUETA_INMUEBLE[p.tipoInmueble].toLowerCase();
   const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
   const texto =
-    `Hola ${p.contactoNombre}, vi en Nestly el ${inmueble} ${operacion} ` +
+    `Hola ${p.contactoNombre}, vi en Nestly ${inmuebleConArticulo(p.tipoInmueble)} ${operacion} ` +
     `del barrio ${p.barrio} (${precio(p.precio, p.tipoOperacion)}). ¿Sigue disponible?`;
   return `https://wa.me/57${p.contactoTelefono}?text=${encodeURIComponent(texto)}`;
 }
@@ -68,7 +111,7 @@ export function enlaceCorreo(p: PublicacionDetalle): string | null {
   const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
   const asunto = `Nestly: ${inmueble} ${operacion} en ${p.barrio}`;
   const cuerpo =
-    `Hola ${p.contactoNombre}, vi en Nestly el ${inmueble} ${operacion} ` +
+    `Hola ${p.contactoNombre}, vi en Nestly ${inmuebleConArticulo(p.tipoInmueble)} ${operacion} ` +
     `del barrio ${p.barrio} (${precio(p.precio, p.tipoOperacion)}). ¿Sigue disponible?`;
   return `mailto:${p.contactoEmail}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 }

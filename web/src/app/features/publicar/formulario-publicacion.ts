@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import * as L from 'leaflet';
 import { Subject, catchError, of, switchMap, tap } from 'rxjs';
@@ -21,16 +21,24 @@ import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { leerError } from '../../core/errores';
 import {
+  Categoria,
   DireccionSugerida,
   Foto,
   PublicacionDetalle,
   PublicacionRequest,
   ResultadoGeocodificacion,
+  QuienVive,
   TipoInmueble,
-  TipoOperacion,
 } from '../../core/modelos';
 import { SesionService } from '../../core/sesion.service';
-import { ETIQUETA_INMUEBLE, normalizarCelular, pesos, urlFoto } from '../../shared/formato';
+import {
+  ETIQUETA_CATEGORIA,
+  ETIQUETA_INMUEBLE,
+  ETIQUETA_QUIEN_VIVE,
+  normalizarCelular,
+  pesos,
+  urlFoto,
+} from '../../shared/formato';
 import { LIMITES_ARMENIA, crearMapa, iconoPin } from '../../shared/mapa-base';
 import { mensajeError, validadorCelular } from '../../shared/validacion';
 
@@ -44,7 +52,7 @@ interface FotoNueva {
 }
 
 type Campo =
-  | 'tipoOperacion'
+  | 'categoria'
   | 'tipoInmueble'
   | 'precio'
   | 'barrio'
@@ -55,6 +63,12 @@ type Campo =
   | 'banos'
   | 'metrosCuadrados'
   | 'serviciosIncluidos'
+  | 'banoPrivado'
+  | 'amoblada'
+  | 'internetIncluido'
+  | 'alimentacionIncluida'
+  | 'habitacionesDisponibles'
+  | 'quienVive'
   | 'descripcion'
   | 'contactoNombre'
   | 'contactoTelefono'
@@ -80,7 +94,8 @@ export class FormularioPublicacion {
 
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly form = this.fb.group({
-    tipoOperacion: this.fb.control<TipoOperacion>('ARRIENDO', Validators.required),
+    // Arriendo, venta o habitación; de ahí salen el tipo de oferta y, en habitaciones, el tipo de inmueble
+    categoria: this.fb.control<Categoria>('ARRIENDO', Validators.required),
     tipoInmueble: this.fb.control<TipoInmueble>('APARTAMENTO', Validators.required),
     precio: this.fb.control<number | null>(null, [
       Validators.required,
@@ -99,6 +114,13 @@ export class FormularioPublicacion {
     banos: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(20)]),
     metrosCuadrados: this.fb.control<number | null>(null, [Validators.min(1), Validators.max(100_000)]),
     serviciosIncluidos: this.fb.control<boolean | null>(null, Validators.required),
+    // Solo para habitaciones (los validadores se activan al elegir "Habitación")
+    banoPrivado: this.fb.control<boolean | null>(null),
+    amoblada: this.fb.control<boolean | null>(null),
+    internetIncluido: this.fb.control<boolean | null>(null),
+    alimentacionIncluida: this.fb.control<boolean | null>(null),
+    habitacionesDisponibles: this.fb.control<number | null>(1),
+    quienVive: this.fb.control<QuienVive | null>(null),
     descripcion: ['', Validators.maxLength(2000)],
     contactoNombre: [this.sesion.usuario()?.nombre ?? '', [Validators.required, Validators.maxLength(120)]],
     contactoTelefono: [this.sesion.usuario()?.telefono ?? '', [Validators.required, validadorCelular]],
@@ -106,9 +128,11 @@ export class FormularioPublicacion {
     contactoEmail: ['', [Validators.email, Validators.maxLength(160)]],
   });
 
-  protected readonly tipoOperacion = toSignal(this.form.controls.tipoOperacion.valueChanges, {
-    initialValue: this.form.controls.tipoOperacion.value,
+  protected readonly categoria = toSignal(this.form.controls.categoria.valueChanges, {
+    initialValue: this.form.controls.categoria.value,
   });
+  protected readonly esArriendo = computed(() => this.categoria() !== 'VENTA');
+  protected readonly esHabitacion = computed(() => this.categoria() === 'HABITACION');
   protected readonly precioEscrito = toSignal(this.form.controls.precio.valueChanges, { initialValue: null });
   protected readonly largoDescripcion = toSignal(this.form.controls.descripcion.valueChanges, {
     initialValue: '',
@@ -134,7 +158,14 @@ export class FormularioPublicacion {
   protected readonly maxFotos = MAX_FOTOS;
 
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
-  protected readonly tiposInmueble = Object.keys(ETIQUETA_INMUEBLE) as TipoInmueble[];
+  protected readonly etiquetaCategoria = ETIQUETA_CATEGORIA;
+  protected readonly categorias = Object.keys(ETIQUETA_CATEGORIA) as Categoria[];
+  /** La habitación se elige como categoría, no como tipo de inmueble. */
+  protected readonly tiposInmueble = (Object.keys(ETIQUETA_INMUEBLE) as TipoInmueble[]).filter(
+    (t) => t !== 'HABITACION',
+  );
+  protected readonly etiquetaQuienVive = ETIQUETA_QUIEN_VIVE;
+  protected readonly opcionesQuienVive = Object.keys(ETIQUETA_QUIEN_VIVE) as QuienVive[];
   protected readonly pesos = pesos;
   protected readonly urlFoto = urlFoto;
 
@@ -170,16 +201,10 @@ export class FormularioPublicacion {
       .subscribe(() => (this.direccionDelMapa = false));
     this.form.controls.barrio.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => (this.barrioDelMapa = false));
 
-    // "Servicios incluidos" solo se pregunta en arriendo
-    this.form.controls.tipoOperacion.valueChanges.pipe(takeUntilDestroyed()).subscribe((tipo) => {
-      const control = this.form.controls.serviciosIncluidos;
-      if (tipo === 'ARRIENDO') {
-        control.setValidators(Validators.required);
-      } else {
-        control.clearValidators();
-      }
-      control.updateValueAndValidity();
-    });
+    // Cada categoría pide sus propios datos
+    this.form.controls.categoria.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((categoria) => this.ajustarValidadores(categoria));
 
     effect(() => {
       const id = this.id();
@@ -196,9 +221,37 @@ export class FormularioPublicacion {
     });
   }
 
+  /**
+   * "Servicios incluidos" solo se pregunta en arriendo (casas, apartamentos y habitaciones).
+   * Habitaciones y baños aplican a casas y apartamentos; los datos de habitación, solo a habitaciones.
+   */
+  private ajustarValidadores(categoria: Categoria): void {
+    const c = this.form.controls;
+    const habitacion = categoria === 'HABITACION';
+    const requerir = (control: (typeof c)[keyof typeof c], requerido: boolean, otros: ValidatorFn[] = []) => {
+      control.setValidators(requerido ? [Validators.required, ...otros] : otros);
+      control.updateValueAndValidity({ emitEvent: false });
+    };
+    requerir(c.serviciosIncluidos, categoria !== 'VENTA');
+    requerir(c.habitaciones, !habitacion, [Validators.min(0), Validators.max(30)]);
+    requerir(c.banos, !habitacion, [Validators.min(0), Validators.max(20)]);
+    requerir(c.banoPrivado, habitacion);
+    requerir(c.amoblada, habitacion);
+    requerir(c.internetIncluido, habitacion);
+    requerir(c.alimentacionIncluida, habitacion);
+    requerir(c.habitacionesDisponibles, habitacion, [Validators.min(1), Validators.max(20)]);
+    requerir(c.quienVive, habitacion);
+  }
+
   protected errorDe(campo: Campo): string | null {
-    const servidor = this.erroresServidor()[campo === 'serviciosIncluidos' ? 'serviciosIncluidosValido' : campo];
-    return mensajeError(this.form.controls[campo], servidor ?? this.erroresServidor()[campo]);
+    const servidor = this.erroresServidor();
+    const delServidor =
+      campo === 'serviciosIncluidos'
+        ? servidor['serviciosIncluidosValido']
+        : campo === 'categoria'
+          ? (servidor['tipoOperacion'] ?? servidor['tipoInmueble'])
+          : servidor[campo];
+    return mensajeError(this.form.controls[campo], delServidor);
   }
 
   protected errorUbicacion(): string | null {
@@ -448,9 +501,10 @@ export class FormularioPublicacion {
   private construirSolicitud(posicion: L.LatLng): PublicacionRequest {
     const v = this.form.getRawValue();
     const texto = (valor: string) => (valor.trim() ? valor.trim() : null);
+    const habitacion = v.categoria === 'HABITACION';
     return {
-      tipoOperacion: v.tipoOperacion,
-      tipoInmueble: v.tipoInmueble,
+      tipoOperacion: v.categoria === 'VENTA' ? 'VENTA' : 'ARRIENDO',
+      tipoInmueble: habitacion ? 'HABITACION' : v.tipoInmueble,
       precio: Math.round(v.precio!),
       contactoNombre: v.contactoNombre.trim(),
       contactoTelefono: normalizarCelular(v.contactoTelefono),
@@ -459,11 +513,17 @@ export class FormularioPublicacion {
       direccion: v.direccion.trim(),
       nombreConjunto: texto(v.nombreConjunto),
       piso: v.piso,
-      habitaciones: v.habitaciones!,
-      banos: v.banos!,
+      habitaciones: habitacion ? null : v.habitaciones,
+      banos: habitacion ? null : v.banos,
       metrosCuadrados: v.metrosCuadrados,
-      serviciosIncluidos: v.tipoOperacion === 'ARRIENDO' ? v.serviciosIncluidos : null,
+      serviciosIncluidos: v.categoria !== 'VENTA' ? v.serviciosIncluidos : null,
       descripcion: texto(v.descripcion),
+      banoPrivado: habitacion ? v.banoPrivado : null,
+      amoblada: habitacion ? v.amoblada : null,
+      internetIncluido: habitacion ? v.internetIncluido : null,
+      alimentacionIncluida: habitacion ? v.alimentacionIncluida : null,
+      habitacionesDisponibles: habitacion ? v.habitacionesDisponibles : null,
+      quienVive: habitacion ? v.quienVive : null,
       latitud: posicion.lat,
       longitud: posicion.lng,
     };
@@ -503,8 +563,9 @@ export class FormularioPublicacion {
   private llenar(p: PublicacionDetalle): void {
     this.idEdicion.set(p.id);
     this.form.patchValue({
-      tipoOperacion: p.tipoOperacion,
-      tipoInmueble: p.tipoInmueble,
+      categoria: p.categoria,
+      // Al pasar una habitación a casa o apartamento se parte de "Apartamento"
+      tipoInmueble: p.tipoInmueble === 'HABITACION' ? 'APARTAMENTO' : p.tipoInmueble,
       precio: p.precio,
       barrio: p.barrio,
       direccion: p.direccion,
@@ -514,6 +575,12 @@ export class FormularioPublicacion {
       banos: p.banos,
       metrosCuadrados: p.metrosCuadrados,
       serviciosIncluidos: p.serviciosIncluidos,
+      banoPrivado: p.banoPrivado,
+      amoblada: p.amoblada,
+      internetIncluido: p.internetIncluido,
+      alimentacionIncluida: p.alimentacionIncluida,
+      habitacionesDisponibles: p.habitacionesDisponibles ?? 1,
+      quienVive: p.quienVive,
       descripcion: p.descripcion ?? '',
       contactoNombre: p.contactoNombre,
       contactoTelefono: p.contactoTelefono,

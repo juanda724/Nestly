@@ -9,6 +9,9 @@ export const colores = {
   venta: '#dc2626',
   ventaSuave: '#fee2e2',
   ventaTexto: '#991b1b',
+  habitacion: '#7c3aed',
+  habitacionSuave: '#ede9fe',
+  habitacionTexto: '#5b21b6',
   whatsapp: '#15803d',
   error: '#b91c1c',
   errorSuave: '#fef2f2',
@@ -27,7 +30,20 @@ export const colores = {
 export const radio = 12;
 export const radioPequeno = 8;
 
-export const COLOR_OPERACION = {
+/** Color del pin, del punto del filtro y de la etiqueta de cada categoría. */
+export const COLOR_CATEGORIA = {
   ARRIENDO: colores.arriendo,
   VENTA: colores.venta,
+  HABITACION: colores.habitacion,
 } as const;
+
+export const ESTILO_ETIQUETA = {
+  ARRIENDO: { fondo: colores.arriendoSuave, texto: colores.arriendoTexto },
+  VENTA: { fondo: colores.ventaSuave, texto: colores.ventaTexto },
+  HABITACION: { fondo: colores.habitacionSuave, texto: colores.habitacionTexto },
+} as const;
+
+/** Figura blanca dentro del pin: una cama en las habitaciones y una casa en lo demás. */
+export function simboloCategoria(categoria: keyof typeof COLOR_CATEGORIA): 'casa' | 'cama' {
+  return categoria === 'HABITACION' ? 'cama' : 'casa';
+}

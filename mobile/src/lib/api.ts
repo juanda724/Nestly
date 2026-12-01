@@ -1,5 +1,6 @@
 import { API_URL } from './config';
 import {
+  Categoria,
   AuthResponse,
   DireccionSugerida,
   Foto,
@@ -9,7 +10,6 @@ import {
   PublicacionResumen,
   RegistroRequest,
   ResultadoGeocodificacion,
-  TipoOperacion,
   Usuario,
 } from './modelos';
 
@@ -99,8 +99,8 @@ export const api = {
   actualizarPerfil: (datos: { nombre: string; telefono: string | null }) =>
     solicitud<Usuario>('/api/usuarios/me', { metodo: 'PUT', cuerpo: datos }),
 
-  listarPublicaciones: (tipo: TipoOperacion | null) =>
-    solicitud<PublicacionResumen[]>(`/api/publicaciones${tipo ? `?tipo=${tipo}` : ''}`),
+  listarPublicaciones: (categoria: Categoria | null) =>
+    solicitud<PublicacionResumen[]>(`/api/publicaciones${categoria ? `?categoria=${categoria}` : ''}`),
 
   obtenerPublicacion: (id: number) => solicitud<PublicacionDetalle>(`/api/publicaciones/${id}`),
 

@@ -3,6 +3,7 @@ package com.nestly.publicacion;
 import java.util.List;
 
 import com.nestly.comun.seguridad.UsuarioActual;
+import com.nestly.publicacion.Publicacion.Categoria;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import com.nestly.publicacion.PublicacionDtos.PublicacionDetalle;
 import com.nestly.publicacion.PublicacionDtos.PublicacionRequest;
@@ -32,10 +33,17 @@ public class PublicacionController {
         this.servicio = servicio;
     }
 
-    /** Público. Filtro opcional: ?tipo=ARRIENDO o ?tipo=VENTA */
+    /**
+     * Público. Filtro opcional: ?categoria=ARRIENDO, VENTA o HABITACION.
+     * Se acepta también ?tipo=ARRIENDO o VENTA, el nombre anterior del filtro, con el mismo significado.
+     */
     @GetMapping
-    public List<PublicacionResumen> listar(@RequestParam(required = false) TipoOperacion tipo) {
-        return servicio.listar(tipo);
+    public List<PublicacionResumen> listar(@RequestParam(required = false) Categoria categoria,
+                                           @RequestParam(required = false) TipoOperacion tipo) {
+        if (categoria == null && tipo != null) {
+            categoria = tipo == TipoOperacion.VENTA ? Categoria.VENTA : Categoria.ARRIENDO;
+        }
+        return servicio.listar(categoria);
     }
 
     /** Publicaciones de quien tiene la sesión iniciada. */

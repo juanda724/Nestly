@@ -6,7 +6,7 @@ import { ETIQUETA_INMUEBLE, caracteristicas, precio, urlFoto } from '@/lib/forma
 import { PublicacionResumen } from '@/lib/modelos';
 import { colores, radio, radioPequeno } from '@/lib/tema';
 
-import { EtiquetaOperacion } from './ui';
+import { EtiquetaCategoria } from './ui';
 
 /** Tarjeta con foto, precio y datos principales de una publicación. */
 export function TarjetaPublicacion({
@@ -35,7 +35,7 @@ export function TarjetaPublicacion({
           </View>
         )}
         <View style={estilos.cuerpo}>
-          <EtiquetaOperacion tipo={p.tipoOperacion} />
+          <EtiquetaCategoria categoria={p.categoria} />
           <Text style={estilos.precio}>{precio(p.precio, p.tipoOperacion)}</Text>
           <Text style={estilos.texto} numberOfLines={1}>
             {ETIQUETA_INMUEBLE[p.tipoInmueble]} en {p.barrio}

@@ -14,15 +14,15 @@ import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { leerError } from '../../core/errores';
-import { PublicacionResumen, TipoOperacion } from '../../core/modelos';
+import { Categoria, PublicacionResumen } from '../../core/modelos';
 import {
+  ETIQUETA_CATEGORIA,
   ETIQUETA_INMUEBLE,
-  ETIQUETA_OPERACION,
   caracteristicas,
   precio,
   urlFoto,
 } from '../../shared/formato';
-import { COLOR_OPERACION, crearMapa, iconoPin } from '../../shared/mapa-base';
+import { COLOR_CATEGORIA, crearMapa, iconoPin, simboloCategoria } from '../../shared/mapa-base';
 
 @Component({
   selector: 'app-mapa',
@@ -35,13 +35,14 @@ export class Mapa {
   private readonly router = inject(Router);
   private readonly contenedor = viewChild.required<ElementRef<HTMLDivElement>>('mapa');
 
-  protected readonly filtro = signal<TipoOperacion | null>(null);
+  protected readonly filtro = signal<Categoria | null>(null);
   protected readonly publicaciones = signal<PublicacionResumen[]>([]);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly seleccionada = signal<number | null>(null);
 
-  protected readonly etiquetaOperacion = ETIQUETA_OPERACION;
+  protected readonly etiquetaCategoria = ETIQUETA_CATEGORIA;
+  protected readonly categorias = Object.keys(ETIQUETA_CATEGORIA) as Categoria[];
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
   protected readonly precio = precio;
   protected readonly caracteristicas = caracteristicas;
@@ -50,7 +51,7 @@ export class Mapa {
   private mapa?: L.Map;
   private readonly capa = L.layerGroup();
   private readonly marcadores = new Map<number, L.Marker>();
-  private readonly solicitudes = new Subject<TipoOperacion | null>();
+  private readonly solicitudes = new Subject<Categoria | null>();
 
   constructor() {
     // switchMap descarta respuestas viejas si el filtro cambia rápido
@@ -60,8 +61,8 @@ export class Mapa {
           this.cargando.set(true);
           this.error.set(null);
         }),
-        switchMap((tipo) =>
-          this.api.listarPublicaciones(tipo).pipe(
+        switchMap((categoria) =>
+          this.api.listarPublicaciones(categoria).pipe(
             catchError((e) => {
               this.error.set(leerError(e).mensaje);
               return of(null);
@@ -92,9 +93,9 @@ export class Mapa {
     this.cargar();
   }
 
-  protected cambiarFiltro(tipo: TipoOperacion | null): void {
-    if (this.filtro() !== tipo) {
-      this.filtro.set(tipo);
+  protected cambiarFiltro(categoria: Categoria | null): void {
+    if (this.filtro() !== categoria) {
+      this.filtro.set(categoria);
       this.cargar();
     }
   }
@@ -126,8 +127,8 @@ export class Mapa {
 
     for (const p of this.publicaciones()) {
       const marcador = L.marker([p.latitud, p.longitud], {
-        icon: iconoPin(COLOR_OPERACION[p.tipoOperacion]),
-        title: `${ETIQUETA_INMUEBLE[p.tipoInmueble]} en ${ETIQUETA_OPERACION[p.tipoOperacion].toLowerCase()}, ${p.barrio}`,
+        icon: iconoPin(COLOR_CATEGORIA[p.categoria], false, simboloCategoria(p.categoria)),
+        title: titulo(p),
         keyboard: true,
       })
         .bindPopup(() => this.contenidoPopup(p))
@@ -155,8 +156,8 @@ export class Mapa {
     }
 
     const etiqueta = document.createElement('span');
-    etiqueta.className = `etiqueta etiqueta--${p.tipoOperacion === 'ARRIENDO' ? 'arriendo' : 'venta'}`;
-    etiqueta.textContent = ETIQUETA_OPERACION[p.tipoOperacion];
+    etiqueta.className = `etiqueta etiqueta--${p.categoria.toLowerCase()}`;
+    etiqueta.textContent = ETIQUETA_CATEGORIA[p.categoria];
 
     const valor = document.createElement('strong');
     valor.className = 'popup__precio';
@@ -181,4 +182,10 @@ export class Mapa {
     caja.append(etiqueta, valor, tipo, detalle, enlace);
     return caja;
   }
+}
+
+/** Texto del pin para lectores de pantalla: "Apartamento en arriendo, Centro" o "Habitación en arriendo, Centro". */
+function titulo(p: PublicacionResumen): string {
+  const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
+  return `${ETIQUETA_INMUEBLE[p.tipoInmueble]} ${operacion}, ${p.barrio}`;
 }

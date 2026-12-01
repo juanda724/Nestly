@@ -9,6 +9,8 @@ import com.nestly.comun.error.NestlyException;
 import com.nestly.comun.seguridad.UsuarioActual;
 import com.nestly.foto.Foto;
 import com.nestly.foto.FotoStorage;
+import com.nestly.publicacion.Publicacion.Categoria;
+import com.nestly.publicacion.Publicacion.TipoInmueble;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import com.nestly.publicacion.PublicacionDtos.PublicacionDetalle;
 import com.nestly.publicacion.PublicacionDtos.PublicacionRequest;
@@ -36,13 +38,24 @@ public class PublicacionService {
         this.props = props;
     }
 
-    /** Público: solo las publicaciones vigentes aparecen en el mapa. */
+    /**
+     * Público: solo las publicaciones vigentes aparecen en el mapa.
+     * "Arriendo" son las casas y apartamentos en arriendo; las habitaciones tienen su propia categoría.
+     */
     @Transactional(readOnly = true)
-    public List<PublicacionResumen> listar(TipoOperacion tipo) {
+    public List<PublicacionResumen> listar(Categoria categoria) {
         Vigencia vigencia = vigenciaActual();
-        List<Publicacion> resultado = tipo == null
-                ? publicaciones.findByVenceEnAfterOrderByCreadoEnDesc(vigencia.ahora())
-                : publicaciones.findByTipoOperacionAndVenceEnAfterOrderByCreadoEnDesc(tipo, vigencia.ahora());
+        Instant ahora = vigencia.ahora();
+        List<Publicacion> resultado = categoria == null
+                ? publicaciones.findByVenceEnAfterOrderByCreadoEnDesc(ahora)
+                : switch (categoria) {
+                    case ARRIENDO -> publicaciones.findByTipoOperacionAndTipoInmuebleNotAndVenceEnAfterOrderByCreadoEnDesc(
+                            TipoOperacion.ARRIENDO, TipoInmueble.HABITACION, ahora);
+                    case VENTA -> publicaciones.findByTipoOperacionAndVenceEnAfterOrderByCreadoEnDesc(
+                            TipoOperacion.VENTA, ahora);
+                    case HABITACION -> publicaciones.findByTipoInmuebleAndVenceEnAfterOrderByCreadoEnDesc(
+                            TipoInmueble.HABITACION, ahora);
+                };
         return resultado.stream().map(p -> PublicacionResumen.de(p, vigencia)).toList();
     }
 
@@ -155,9 +168,17 @@ public class PublicacionService {
         p.setDireccion(req.direccion().trim());
         p.setNombreConjunto(textoOpcional(req.nombreConjunto()));
         p.setPiso(req.piso());
-        p.setHabitaciones(req.habitaciones());
-        p.setBanos(req.banos());
         p.setMetrosCuadrados(req.metrosCuadrados());
+        // Cada tipo guarda solo sus datos, para que al cambiar de tipo no queden valores de otro
+        boolean habitacion = req.tipoInmueble() == TipoInmueble.HABITACION;
+        p.setHabitaciones(habitacion ? null : req.habitaciones());
+        p.setBanos(habitacion ? null : req.banos());
+        p.setBanoPrivado(habitacion ? req.banoPrivado() : null);
+        p.setAmoblada(habitacion ? req.amoblada() : null);
+        p.setInternetIncluido(habitacion ? req.internetIncluido() : null);
+        p.setAlimentacionIncluida(habitacion ? req.alimentacionIncluida() : null);
+        p.setHabitacionesDisponibles(habitacion ? req.habitacionesDisponibles() : null);
+        p.setQuienVive(habitacion ? req.quienVive() : null);
         // "Servicios incluidos" solo tiene sentido en arriendo
         p.setServiciosIncluidos(req.tipoOperacion() == TipoOperacion.ARRIENDO ? req.serviciosIncluidos() : null);
         p.setDescripcion(textoOpcional(req.descripcion()));

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_URL } from './config';
 import {
+  Categoria,
   DireccionSugerida,
   Foto,
   PerfilRequest,
@@ -11,7 +12,6 @@ import {
   PublicacionRequest,
   PublicacionResumen,
   ResultadoGeocodificacion,
-  TipoOperacion,
   Usuario,
 } from './modelos';
 
@@ -20,8 +20,8 @@ import {
 export class ApiService {
   private readonly http = inject(HttpClient);
 
-  listarPublicaciones(tipo: TipoOperacion | null): Observable<PublicacionResumen[]> {
-    const params = tipo ? new HttpParams().set('tipo', tipo) : undefined;
+  listarPublicaciones(categoria: Categoria | null): Observable<PublicacionResumen[]> {
+    const params = categoria ? new HttpParams().set('categoria', categoria) : undefined;
     return this.http.get<PublicacionResumen[]>(`${API_URL}/api/publicaciones`, { params });
   }
 

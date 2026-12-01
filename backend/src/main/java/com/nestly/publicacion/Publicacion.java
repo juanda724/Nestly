@@ -29,7 +29,25 @@ public class Publicacion {
 
     public enum TipoOperacion { ARRIENDO, VENTA }
 
-    public enum TipoInmueble { CASA, APARTAMENTO, APARTAESTUDIO }
+    public enum TipoInmueble { CASA, APARTAMENTO, APARTAESTUDIO, HABITACION }
+
+    /** Quién vive en el inmueble donde se arrienda la habitación. */
+    public enum QuienVive { PROPIETARIO, FAMILIA, ESTUDIANTES, TRABAJADORES, MIXTO }
+
+    /**
+     * Categoría con la que se pinta y se filtra el mapa. Las habitaciones son siempre de arriendo,
+     * pero se muestran aparte de las casas y apartamentos en arriendo.
+     */
+    public enum Categoria {
+        ARRIENDO, VENTA, HABITACION;
+
+        public static Categoria de(TipoOperacion operacion, TipoInmueble inmueble) {
+            if (inmueble == TipoInmueble.HABITACION) {
+                return HABITACION;
+            }
+            return operacion == TipoOperacion.VENTA ? VENTA : ARRIENDO;
+        }
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -71,10 +89,10 @@ public class Publicacion {
 
     private Integer piso;
 
-    @Column(nullable = false)
+    /** Habitaciones del inmueble completo (vacío en las habitaciones). */
     private Integer habitaciones;
 
-    @Column(nullable = false)
+    /** Baños del inmueble completo (vacío en las habitaciones). */
     private Integer banos;
 
     @Column(name = "metros_cuadrados")
@@ -85,6 +103,26 @@ public class Publicacion {
 
     @Column(length = 2000)
     private String descripcion;
+
+    // ---- Solo para habitaciones ----
+
+    @Column(name = "bano_privado")
+    private Boolean banoPrivado;
+
+    private Boolean amoblada;
+
+    @Column(name = "internet_incluido")
+    private Boolean internetIncluido;
+
+    @Column(name = "alimentacion_incluida")
+    private Boolean alimentacionIncluida;
+
+    @Column(name = "habitaciones_disponibles")
+    private Integer habitacionesDisponibles;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "quien_vive", length = 20)
+    private QuienVive quienVive;
 
     @Column(nullable = false)
     private Double latitud;
@@ -191,6 +229,36 @@ public class Publicacion {
     public String getDescripcion() { return descripcion; }
 
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+
+    public Boolean getBanoPrivado() { return banoPrivado; }
+
+    public void setBanoPrivado(Boolean banoPrivado) { this.banoPrivado = banoPrivado; }
+
+    public Boolean getAmoblada() { return amoblada; }
+
+    public void setAmoblada(Boolean amoblada) { this.amoblada = amoblada; }
+
+    public Boolean getInternetIncluido() { return internetIncluido; }
+
+    public void setInternetIncluido(Boolean internetIncluido) { this.internetIncluido = internetIncluido; }
+
+    public Boolean getAlimentacionIncluida() { return alimentacionIncluida; }
+
+    public void setAlimentacionIncluida(Boolean alimentacionIncluida) { this.alimentacionIncluida = alimentacionIncluida; }
+
+    public Integer getHabitacionesDisponibles() { return habitacionesDisponibles; }
+
+    public void setHabitacionesDisponibles(Integer habitacionesDisponibles) {
+        this.habitacionesDisponibles = habitacionesDisponibles;
+    }
+
+    public QuienVive getQuienVive() { return quienVive; }
+
+    public void setQuienVive(QuienVive quienVive) { this.quienVive = quienVive; }
+
+    public boolean esHabitacion() { return tipoInmueble == TipoInmueble.HABITACION; }
+
+    public Categoria getCategoria() { return Categoria.de(tipoOperacion, tipoInmueble); }
 
     public Double getLatitud() { return latitud; }
 

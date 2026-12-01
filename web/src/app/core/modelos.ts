@@ -1,7 +1,11 @@
 /** Tipos que reflejan las respuestas y solicitudes de la API. */
 
 export type TipoOperacion = 'ARRIENDO' | 'VENTA';
-export type TipoInmueble = 'CASA' | 'APARTAMENTO' | 'APARTAESTUDIO';
+export type TipoInmueble = 'CASA' | 'APARTAMENTO' | 'APARTAESTUDIO' | 'HABITACION';
+/** Cómo se pinta y se filtra el mapa: las habitaciones van aparte de las casas y apartamentos en arriendo. */
+export type Categoria = 'ARRIENDO' | 'VENTA' | 'HABITACION';
+/** Quién vive en el inmueble donde se arrienda la habitación. */
+export type QuienVive = 'PROPIETARIO' | 'FAMILIA' | 'ESTUDIANTES' | 'TRABAJADORES' | 'MIXTO';
 export type Rol = 'USUARIO' | 'ADMIN';
 
 export interface Usuario {
@@ -36,13 +40,19 @@ export interface Foto {
 
 export interface PublicacionResumen {
   id: number;
+  categoria: Categoria;
   tipoOperacion: TipoOperacion;
   tipoInmueble: TipoInmueble;
   precio: number;
   barrio: string;
-  habitaciones: number;
-  banos: number;
+  /** Del inmueble completo; null en las habitaciones. */
+  habitaciones: number | null;
+  banos: number | null;
   metrosCuadrados: number | null;
+  /** Solo en habitaciones. */
+  banoPrivado: boolean | null;
+  amoblada: boolean | null;
+  habitacionesDisponibles: number | null;
   latitud: number;
   longitud: number;
   fotoPortada: string | null;
@@ -55,6 +65,7 @@ export interface PublicacionResumen {
 export interface PublicacionDetalle {
   id: number;
   propietarioId: number;
+  categoria: Categoria;
   tipoOperacion: TipoOperacion;
   tipoInmueble: TipoInmueble;
   precio: number;
@@ -65,11 +76,17 @@ export interface PublicacionDetalle {
   direccion: string;
   nombreConjunto: string | null;
   piso: number | null;
-  habitaciones: number;
-  banos: number;
+  habitaciones: number | null;
+  banos: number | null;
   metrosCuadrados: number | null;
   serviciosIncluidos: boolean | null;
   descripcion: string | null;
+  banoPrivado: boolean | null;
+  amoblada: boolean | null;
+  internetIncluido: boolean | null;
+  alimentacionIncluida: boolean | null;
+  habitacionesDisponibles: number | null;
+  quienVive: QuienVive | null;
   latitud: number;
   longitud: number;
   fotos: Foto[];
@@ -91,11 +108,18 @@ export interface PublicacionRequest {
   direccion: string;
   nombreConjunto: string | null;
   piso: number | null;
-  habitaciones: number;
-  banos: number;
+  habitaciones: number | null;
+  banos: number | null;
   metrosCuadrados: number | null;
   serviciosIncluidos: boolean | null;
   descripcion: string | null;
+  /** Los datos de habitación van en null cuando no es una habitación. */
+  banoPrivado: boolean | null;
+  amoblada: boolean | null;
+  internetIncluido: boolean | null;
+  alimentacionIncluida: boolean | null;
+  habitacionesDisponibles: number | null;
+  quienVive: QuienVive | null;
   latitud: number;
   longitud: number;
 }

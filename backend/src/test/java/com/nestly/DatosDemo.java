@@ -19,6 +19,7 @@ import com.nestly.foto.Foto;
 import com.nestly.foto.FotoStorage;
 import com.nestly.foto.TipoImagen;
 import com.nestly.publicacion.Publicacion;
+import com.nestly.publicacion.Publicacion.QuienVive;
 import com.nestly.publicacion.Publicacion.TipoInmueble;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import com.nestly.publicacion.PublicacionRepository;
@@ -58,9 +59,14 @@ public class DatosDemo implements ApplicationRunner {
     }
 
     private record Ejemplo(TipoOperacion operacion, TipoInmueble inmueble, long precio, String barrio,
-                           String direccion, String conjunto, Integer piso, int habitaciones, int banos,
+                           String direccion, String conjunto, Integer piso, Integer habitaciones, Integer banos,
                            Integer metros, Boolean servicios, String descripcion, double lat, double lng,
-                           Color color) {
+                           Color color, Cuarto cuarto) {
+    }
+
+    /** Datos propios de una habitación. */
+    private record Cuarto(boolean banoPrivado, boolean amoblada, boolean internet, boolean alimentacion,
+                          int disponibles, QuienVive quienVive) {
     }
 
     @Override
@@ -80,31 +86,41 @@ public class DatosDemo implements ApplicationRunner {
                 new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.APARTAMENTO, 1_200_000, "La Castellana",
                         "Carrera 14 # 8N-25", "Conjunto Los Robles", 4, 3, 2, 78, false,
                         "Apartamento iluminado con balcón, cocina integral y parqueadero cubierto.",
-                        4.5480, -75.6612, new Color(0x2563eb)),
+                        4.5480, -75.6612, new Color(0x2563eb), null),
                 new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.APARTAESTUDIO, 750_000, "Centro",
                         "Calle 21 # 15-30", null, 2, 1, 1, 32, true,
                         "Apartaestudio amoblado a dos cuadras de la plaza de Bolívar. Servicios incluidos.",
-                        4.5334, -75.6744, new Color(0x0891b2)),
+                        4.5334, -75.6744, new Color(0x0891b2), null),
                 new Ejemplo(TipoOperacion.VENTA, TipoInmueble.CASA, 420_000_000, "Laureles",
                         "Calle 2N # 13-40", null, null, 4, 3, 160, null,
                         "Casa de dos niveles con patio, estudio y garaje para dos carros.",
-                        4.5530, -75.6585, new Color(0xdc2626)),
+                        4.5530, -75.6585, new Color(0xdc2626), null),
                 new Ejemplo(TipoOperacion.VENTA, TipoInmueble.APARTAMENTO, 280_000_000, "Granada",
                         "Carrera 19 # 25-60", "Torres de Granada", 8, 3, 2, 85, null,
                         "Apartamento en piso alto con vista a la cordillera. Conjunto con piscina.",
-                        4.5385, -75.6790, new Color(0xb45309)),
+                        4.5385, -75.6790, new Color(0xb45309), null),
                 new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.CASA, 1_800_000, "Los Profesionales",
                         "Carrera 23 # 4N-12", null, null, 4, 3, 140, false,
                         "Casa familiar en sector residencial tranquilo, cerca a colegios.",
-                        4.5560, -75.6680, new Color(0x7c3aed)),
+                        4.5560, -75.6680, new Color(0x0d9488), null),
                 new Ejemplo(TipoOperacion.VENTA, TipoInmueble.APARTAESTUDIO, 165_000_000, "El Bosque",
                         "Avenida Bolívar # 1N-80", "Edificio Bolívar Real", 5, 1, 1, 38, null,
                         "Ideal para inversión: cerca a universidades y centros comerciales.",
-                        4.5440, -75.6700, new Color(0xbe123c)),
+                        4.5440, -75.6700, new Color(0xbe123c), null),
                 new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.APARTAMENTO, 950_000, "La Patria",
                         "Calle 50 # 20-15", "Conjunto La Patria", 1, 2, 1, 55, true,
                         "Primer piso con patio de ropas independiente. Administración incluida.",
-                        4.5120, -75.6900, new Color(0x059669)));
+                        4.5120, -75.6900, new Color(0x059669), null),
+                new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.HABITACION, 550_000, "La Castellana",
+                        "Carrera 15 # 12N-40", null, 2, null, null, 12, true,
+                        "Habitación con escritorio y buena luz, ideal para estudiantes.",
+                        4.5545, -75.6595, new Color(0x7c3aed),
+                        new Cuarto(true, true, true, false, 2, QuienVive.ESTUDIANTES)),
+                new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.HABITACION, 700_000, "Centro",
+                        "Calle 18 # 16-22", null, null, null, null, null, true,
+                        "Habitación en casa de familia con desayuno y comida incluidos.",
+                        4.5360, -75.6725, new Color(0x9333ea),
+                        new Cuarto(false, true, true, true, 1, QuienVive.FAMILIA)));
 
         // Para ver todos los estados: la 2.ª ya venció (no sale en el mapa) y la 5.ª vence en 3 días
         Instant ahora = Instant.now();
@@ -130,6 +146,14 @@ public class DatosDemo implements ApplicationRunner {
             p.setMetrosCuadrados(e.metros());
             p.setServiciosIncluidos(e.servicios());
             p.setDescripcion(e.descripcion());
+            if (e.cuarto() != null) {
+                p.setBanoPrivado(e.cuarto().banoPrivado());
+                p.setAmoblada(e.cuarto().amoblada());
+                p.setInternetIncluido(e.cuarto().internet());
+                p.setAlimentacionIncluida(e.cuarto().alimentacion());
+                p.setHabitacionesDisponibles(e.cuarto().disponibles());
+                p.setQuienVive(e.cuarto().quienVive());
+            }
             p.setLatitud(e.lat());
             p.setLongitud(e.lng());
             for (int i = 1; i <= 2; i++) {

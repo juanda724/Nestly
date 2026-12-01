@@ -13,16 +13,25 @@ import {
 
 import { ErrorApi, api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
-import { ETIQUETA_INMUEBLE, celularValido, correoValido, normalizarCelular, pesos, urlFoto } from '@/lib/formato';
 import {
+  ETIQUETA_INMUEBLE,
+  ETIQUETA_QUIEN_VIVE,
+  celularValido,
+  correoValido,
+  normalizarCelular,
+  pesos,
+  urlFoto,
+} from '@/lib/formato';
+import {
+  Categoria,
   DireccionSugerida,
   Foto,
   FotoLocal,
   PublicacionDetalle,
   PublicacionRequest,
   ResultadoGeocodificacion,
+  QuienVive,
   TipoInmueble,
-  TipoOperacion,
 } from '@/lib/modelos';
 import { useSesion } from '@/lib/sesion';
 import { colores, radioPequeno } from '@/lib/tema';
@@ -33,7 +42,12 @@ import { Alerta, Boton, Campo, Cargando, Opciones, Panel, Subtitulo, TextoSuave 
 
 const MAX_FOTOS = 8; // igual que nestly.fotos.max-por-publicacion en la API
 const MAX_BYTES_FOTO = 8 * 1024 * 1024;
-const TIPOS_INMUEBLE = Object.keys(ETIQUETA_INMUEBLE) as TipoInmueble[];
+/** La habitación se elige como tipo de oferta, no como tipo de inmueble. */
+const TIPOS_INMUEBLE = (Object.keys(ETIQUETA_INMUEBLE) as TipoInmueble[]).filter((t) => t !== 'HABITACION');
+const OPCIONES_QUIEN_VIVE = (Object.keys(ETIQUETA_QUIEN_VIVE) as QuienVive[]).map((q) => ({
+  valor: q,
+  texto: ETIQUETA_QUIEN_VIVE[q],
+}));
 
 type Errores = Record<string, string>;
 
@@ -57,7 +71,8 @@ export function FormularioPublicacion({
   const [id, setId] = useState<number | null>(idEdicion ?? null);
   const [cargando, setCargando] = useState(idEdicion !== undefined);
 
-  const [tipoOperacion, setTipoOperacion] = useState<TipoOperacion>('ARRIENDO');
+  // Arriendo, venta o habitación; de ahí salen el tipo de oferta y, en habitaciones, el tipo de inmueble
+  const [categoria, setCategoria] = useState<Categoria>('ARRIENDO');
   const [tipoInmueble, setTipoInmueble] = useState<TipoInmueble>('APARTAMENTO');
   const [precio, setPrecio] = useState('');
   const [barrio, setBarrio] = useState('');
@@ -68,6 +83,15 @@ export function FormularioPublicacion({
   const [banos, setBanos] = useState('');
   const [metros, setMetros] = useState('');
   const [servicios, setServicios] = useState<boolean | null>(null);
+  // Solo para habitaciones
+  const [banoPrivado, setBanoPrivado] = useState<boolean | null>(null);
+  const [amoblada, setAmoblada] = useState<boolean | null>(null);
+  const [internet, setInternet] = useState<boolean | null>(null);
+  const [alimentacion, setAlimentacion] = useState<boolean | null>(null);
+  const [disponibles, setDisponibles] = useState('1');
+  const [quienVive, setQuienVive] = useState<QuienVive | null>(null);
+  const esHabitacion = categoria === 'HABITACION';
+  const esArriendo = categoria !== 'VENTA';
   const [descripcion, setDescripcion] = useState('');
   const [contactoNombre, setContactoNombre] = useState(usuario?.nombre ?? '');
   const [contactoTelefono, setContactoTelefono] = useState(usuario?.telefono ?? '');
@@ -168,15 +192,22 @@ export function FormularioPublicacion({
   };
 
   function llenar(p: PublicacionDetalle) {
-    setTipoOperacion(p.tipoOperacion);
-    setTipoInmueble(p.tipoInmueble);
+    setCategoria(p.categoria);
+    // Al pasar una habitación a casa o apartamento se parte de "Apartamento"
+    setTipoInmueble(p.tipoInmueble === 'HABITACION' ? 'APARTAMENTO' : p.tipoInmueble);
     setPrecio(String(p.precio));
     setBarrio(p.barrio);
     setDireccion(p.direccion);
     setConjunto(p.nombreConjunto ?? '');
     setPiso(p.piso ? String(p.piso) : '');
-    setHabitaciones(String(p.habitaciones));
-    setBanos(String(p.banos));
+    setHabitaciones(p.habitaciones === null ? '' : String(p.habitaciones));
+    setBanos(p.banos === null ? '' : String(p.banos));
+    setBanoPrivado(p.banoPrivado);
+    setAmoblada(p.amoblada);
+    setInternet(p.internetIncluido);
+    setAlimentacion(p.alimentacionIncluida);
+    setDisponibles(p.habitacionesDisponibles ? String(p.habitacionesDisponibles) : '1');
+    setQuienVive(p.quienVive);
     setMetros(p.metrosCuadrados ? String(p.metrosCuadrados) : '');
     setServicios(p.serviciosIncluidos);
     setDescripcion(p.descripcion ?? '');
@@ -291,13 +322,26 @@ export function FormularioPublicacion({
     if (!precio || Number(precio) <= 0) e.precio = obligatorio;
     if (!barrio.trim()) e.barrio = obligatorio;
     if (!direccion.trim()) e.direccion = obligatorio;
-    if (!habitaciones) e.habitaciones = obligatorio;
-    else if (Number(habitaciones) > 30) e.habitaciones = 'El valor máximo es 30.';
-    if (!banos) e.banos = obligatorio;
-    else if (Number(banos) > 20) e.banos = 'El valor máximo es 20.';
+    if (esHabitacion) {
+      const elige = 'Elige una opción.';
+      if (banoPrivado === null) e.banoPrivado = elige;
+      if (amoblada === null) e.amoblada = elige;
+      if (internet === null) e.internetIncluido = elige;
+      if (alimentacion === null) e.alimentacionIncluida = elige;
+      if (quienVive === null) e.quienVive = elige;
+      if (!disponibles) e.habitacionesDisponibles = obligatorio;
+      else if (Number(disponibles) < 1 || Number(disponibles) > 20) {
+        e.habitacionesDisponibles = 'Escribe un número entre 1 y 20.';
+      }
+    } else {
+      if (!habitaciones) e.habitaciones = obligatorio;
+      else if (Number(habitaciones) > 30) e.habitaciones = 'El valor máximo es 30.';
+      if (!banos) e.banos = obligatorio;
+      else if (Number(banos) > 20) e.banos = 'El valor máximo es 20.';
+    }
     if (piso && (Number(piso) < 1 || Number(piso) > 60)) e.piso = 'Escribe un piso entre 1 y 60.';
     if (metros && Number(metros) < 1) e.metrosCuadrados = 'Debe ser mayor que cero.';
-    if (tipoOperacion === 'ARRIENDO' && servicios === null) e.serviciosIncluidos = 'Elige una opción.';
+    if (esArriendo && servicios === null) e.serviciosIncluidos = 'Elige una opción.';
     if (!contactoNombre.trim()) e.contactoNombre = obligatorio;
     if (!contactoTelefono.trim()) e.contactoTelefono = obligatorio;
     else if (!celularValido(contactoTelefono)) {
@@ -320,8 +364,8 @@ export function FormularioPublicacion({
     }
 
     const solicitud: PublicacionRequest = {
-      tipoOperacion,
-      tipoInmueble,
+      tipoOperacion: esArriendo ? 'ARRIENDO' : 'VENTA',
+      tipoInmueble: esHabitacion ? 'HABITACION' : tipoInmueble,
       precio: Number(precio),
       contactoNombre: contactoNombre.trim(),
       contactoTelefono: normalizarCelular(contactoTelefono),
@@ -330,11 +374,17 @@ export function FormularioPublicacion({
       direccion: direccion.trim(),
       nombreConjunto: conjunto.trim() || null,
       piso: entero(piso),
-      habitaciones: Number(habitaciones),
-      banos: Number(banos),
+      habitaciones: esHabitacion ? null : Number(habitaciones),
+      banos: esHabitacion ? null : Number(banos),
       metrosCuadrados: entero(metros),
-      serviciosIncluidos: tipoOperacion === 'ARRIENDO' ? servicios : null,
+      serviciosIncluidos: esArriendo ? servicios : null,
       descripcion: descripcion.trim() || null,
+      banoPrivado: esHabitacion ? banoPrivado : null,
+      amoblada: esHabitacion ? amoblada : null,
+      internetIncluido: esHabitacion ? internet : null,
+      alimentacionIncluida: esHabitacion ? alimentacion : null,
+      habitacionesDisponibles: esHabitacion ? entero(disponibles) : null,
+      quienVive: esHabitacion ? quienVive : null,
       latitud: ubicacion.lat,
       longitud: ubicacion.lng,
     };
@@ -350,6 +400,7 @@ export function FormularioPublicacion({
       if (e instanceof ErrorApi) {
         const campos = { ...e.campos };
         if (campos.serviciosIncluidosValido) campos.serviciosIncluidos = campos.serviciosIncluidosValido;
+        if (campos.tipoOperacion) campos.categoria = campos.tipoOperacion;
         setErrores(campos);
       }
       setEnviando(false);
@@ -389,30 +440,39 @@ export function FormularioPublicacion({
         {/* 1. Tipo y precio */}
         <Panel>
           <Subtitulo>¿Qué deseas publicar?</Subtitulo>
-          <Opciones<TipoOperacion>
+          <Opciones<Categoria>
             etiqueta="Tipo de oferta"
-            valor={tipoOperacion}
-            onCambio={setTipoOperacion}
+            valor={categoria}
+            onCambio={(v) => {
+              setCategoria(v);
+              limpiarError('categoria');
+            }}
             opciones={[
               { valor: 'ARRIENDO', texto: 'Arriendo', color: colores.arriendo },
               { valor: 'VENTA', texto: 'Venta', color: colores.venta },
+              { valor: 'HABITACION', texto: 'Habitación en arriendo', color: colores.habitacion },
             ]}
+            error={error_('categoria')}
           />
-          <Opciones<TipoInmueble>
-            etiqueta="Tipo de inmueble"
-            valor={tipoInmueble}
-            onCambio={setTipoInmueble}
-            opciones={TIPOS_INMUEBLE.map((t) => ({ valor: t, texto: ETIQUETA_INMUEBLE[t] }))}
-          />
+          {esHabitacion ? (
+            <TextoSuave>Un cuarto dentro de una casa o un apartamento, con precio mensual.</TextoSuave>
+          ) : (
+            <Opciones<TipoInmueble>
+              etiqueta="Tipo de inmueble"
+              valor={tipoInmueble}
+              onCambio={setTipoInmueble}
+              opciones={TIPOS_INMUEBLE.map((t) => ({ valor: t, texto: ETIQUETA_INMUEBLE[t] }))}
+            />
+          )}
           <Campo
-            etiqueta={tipoOperacion === 'ARRIENDO' ? 'Valor del arriendo mensual' : 'Precio de venta'}
+            etiqueta={esArriendo ? 'Valor del arriendo mensual' : 'Precio de venta'}
             value={precio}
             onChangeText={cambiar('precio', setPrecio, soloDigitos)}
             keyboardType="number-pad"
             placeholder="Ejemplo: 1200000"
             ayuda={
               precio
-                ? `${pesos(Number(precio))}${tipoOperacion === 'ARRIENDO' ? ' al mes' : ''}`
+                ? `${pesos(Number(precio))}${esArriendo ? ' al mes' : ''}`
                 : 'En pesos colombianos, sin puntos.'
             }
             error={error_('precio')}
@@ -510,35 +570,95 @@ export function FormularioPublicacion({
         {/* 3. Características */}
         <Panel>
           <Subtitulo>Características</Subtitulo>
-          <View style={estilos.fila}>
-            <View style={estilos.columna}>
-              <Campo
-                etiqueta="Habitaciones"
-                value={habitaciones}
-                onChangeText={cambiar('habitaciones', setHabitaciones, soloDigitos)}
-                keyboardType="number-pad"
-                error={error_('habitaciones')}
+          {esHabitacion ? (
+            <>
+              <Opciones<boolean>
+                etiqueta="Baño"
+                valor={banoPrivado}
+                onCambio={(v) => { setBanoPrivado(v); limpiarError('banoPrivado'); }}
+                opciones={[
+                  { valor: true, texto: 'Privado' },
+                  { valor: false, texto: 'Compartido' },
+                ]}
+                error={error_('banoPrivado')}
               />
-            </View>
-            <View style={estilos.columna}>
-              <Campo
-                etiqueta="Baños"
-                value={banos}
-                onChangeText={cambiar('banos', setBanos, soloDigitos)}
-                keyboardType="number-pad"
-                error={error_('banos')}
+              <Opciones<boolean>
+                etiqueta="¿Está amoblada?"
+                valor={amoblada}
+                onCambio={(v) => { setAmoblada(v); limpiarError('amoblada'); }}
+                opciones={[
+                  { valor: true, texto: 'Sí, amoblada' },
+                  { valor: false, texto: 'No, sin muebles' },
+                ]}
+                error={error_('amoblada')}
               />
+              <Opciones<boolean>
+                etiqueta="¿El internet está incluido?"
+                valor={internet}
+                onCambio={(v) => { setInternet(v); limpiarError('internetIncluido'); }}
+                opciones={[
+                  { valor: true, texto: 'Sí, incluido' },
+                  { valor: false, texto: 'No' },
+                ]}
+                error={error_('internetIncluido')}
+              />
+              <Opciones<boolean>
+                etiqueta="¿La alimentación está incluida?"
+                valor={alimentacion}
+                onCambio={(v) => { setAlimentacion(v); limpiarError('alimentacionIncluida'); }}
+                opciones={[
+                  { valor: true, texto: 'Sí, incluida' },
+                  { valor: false, texto: 'No' },
+                ]}
+                error={error_('alimentacionIncluida')}
+              />
+              <Opciones<QuienVive>
+                etiqueta="¿Quién vive en el inmueble?"
+                valor={quienVive}
+                onCambio={(v) => { setQuienVive(v); limpiarError('quienVive'); }}
+                opciones={OPCIONES_QUIEN_VIVE}
+                error={error_('quienVive')}
+              />
+              <Campo
+                etiqueta="Habitaciones disponibles"
+                value={disponibles}
+                onChangeText={cambiar('habitacionesDisponibles', setDisponibles, soloDigitos)}
+                keyboardType="number-pad"
+                ayuda="Cuántas habitaciones iguales se arriendan en el mismo lugar."
+                error={error_('habitacionesDisponibles')}
+              />
+            </>
+          ) : (
+            <View style={estilos.fila}>
+              <View style={estilos.columna}>
+                <Campo
+                  etiqueta="Habitaciones"
+                  value={habitaciones}
+                  onChangeText={cambiar('habitaciones', setHabitaciones, soloDigitos)}
+                  keyboardType="number-pad"
+                  error={error_('habitaciones')}
+                />
+              </View>
+              <View style={estilos.columna}>
+                <Campo
+                  etiqueta="Baños"
+                  value={banos}
+                  onChangeText={cambiar('banos', setBanos, soloDigitos)}
+                  keyboardType="number-pad"
+                  error={error_('banos')}
+                />
+              </View>
             </View>
-          </View>
+          )}
           <Campo
-            etiqueta="Área en m²"
+            etiqueta={esHabitacion ? 'Área de la habitación en m²' : 'Área en m²'}
             opcional
             value={metros}
             onChangeText={cambiar('metrosCuadrados', setMetros, soloDigitos)}
             keyboardType="number-pad"
             error={error_('metrosCuadrados')}
           />
-          {tipoOperacion === 'ARRIENDO' && (
+          {esArriendo && (
             <Opciones<boolean>
               etiqueta="¿Los servicios públicos están incluidos en el arriendo?"
               valor={servicios}

@@ -39,13 +39,21 @@ export const MAPA_HTML = `<!doctype html>
     maxZoom: 19, attribution: '&copy; OpenStreetMap'
   }).addTo(mapa);
 
-  function icono(color, grande) {
+  // Figura blanca dentro del pin, para no depender solo del color (igual que en la web)
+  var SIMBOLOS = {
+    casa: '<path d="M15 7.5 7.5 14H10v6.5h3.6v-4h2.8v4H20V14h2.5z" fill="#fff"/>',
+    cama: '<path d="M8 10.5h2v5h11.2a1.3 1.3 0 0 1 1.3 1.3v4.7h-2v-2h-10.5v2H8z" fill="#fff"/>' +
+      '<rect x="11" y="12.6" width="4.4" height="2.4" rx="1.1" fill="#fff"/>',
+    punto: '<circle cx="15" cy="15" r="5.5" fill="#fff"/>'
+  };
+
+  function icono(color, grande, simbolo) {
     var w = grande ? 40 : 30, h = grande ? 52 : 40;
     return L.divIcon({
       className: 'pin',
       html: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40" width="' + w + '" height="' + h + '">' +
         '<path d="M15 1C7.3 1 1 7.2 1 14.9 1 25.3 15 39 15 39s14-13.7 14-24.1C29 7.2 22.7 1 15 1z" fill="' + color +
-        '" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>',
+        '" stroke="#fff" stroke-width="2"/>' + (SIMBOLOS[simbolo] || SIMBOLOS.punto) + '</svg>',
       iconSize: [w, h], iconAnchor: [w / 2, h]
     });
   }
@@ -53,6 +61,7 @@ export const MAPA_HTML = `<!doctype html>
   var capa = L.layerGroup().addTo(mapa);
   var marcadores = {};
   var colores = {};
+  var simbolos = {};
   var seleccionado = null;
   var modoEdicion = false;
   var pinEditable = null;
@@ -83,11 +92,11 @@ export const MAPA_HTML = `<!doctype html>
 
   var acciones = {
     pines: function (m) {
-      capa.clearLayers(); marcadores = {}; colores = {};
+      capa.clearLayers(); marcadores = {}; colores = {}; simbolos = {};
       m.pines.forEach(function (p) {
-        var mk = L.marker([p.lat, p.lng], { icon: icono(p.color, p.id === seleccionado), title: p.titulo || '' });
+        var mk = L.marker([p.lat, p.lng], { icon: icono(p.color, p.id === seleccionado, p.simbolo), title: p.titulo || '' });
         mk.on('click', function (e) { L.DomEvent.stopPropagation(e); enviar({ tipo: 'pinTocado', id: p.id }); });
-        marcadores[p.id] = mk; colores[p.id] = p.color; capa.addLayer(mk);
+        marcadores[p.id] = mk; colores[p.id] = p.color; simbolos[p.id] = p.simbolo; capa.addLayer(mk);
       });
       if (m.ajustar && m.pines.length) {
         mapa.fitBounds(L.latLngBounds(m.pines.map(function (p) { return [p.lat, p.lng]; })),
@@ -96,12 +105,12 @@ export const MAPA_HTML = `<!doctype html>
     },
     seleccionar: function (m) {
       if (seleccionado !== null && marcadores[seleccionado]) {
-        marcadores[seleccionado].setIcon(icono(colores[seleccionado], false)).setZIndexOffset(0);
+        marcadores[seleccionado].setIcon(icono(colores[seleccionado], false, simbolos[seleccionado])).setZIndexOffset(0);
       }
       seleccionado = m.id;
       var mk = marcadores[m.id];
       if (mk) {
-        mk.setIcon(icono(colores[m.id], true)).setZIndexOffset(1000);
+        mk.setIcon(icono(colores[m.id], true, simbolos[m.id])).setZIndexOffset(1000);
         if (m.centrar) { mapa.panTo(mk.getLatLng()); }
       }
     },

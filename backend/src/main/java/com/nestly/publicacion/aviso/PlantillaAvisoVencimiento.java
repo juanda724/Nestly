@@ -87,6 +87,7 @@ public final class PlantillaAvisoVencimiento {
             case CASA -> "Casa";
             case APARTAMENTO -> "Apartamento";
             case APARTAESTUDIO -> "Apartaestudio";
+            case HABITACION -> "Habitación";
         };
         String operacion = p.getTipoOperacion() == TipoOperacion.ARRIENDO ? "en arriendo" : "en venta";
         return inmueble + " " + operacion + ", " + p.getBarrio();

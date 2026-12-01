@@ -20,15 +20,16 @@ import { leerError } from '../../core/errores';
 import { PublicacionDetalle } from '../../core/modelos';
 import { SesionService } from '../../core/sesion.service';
 import {
+  ETIQUETA_CATEGORIA,
   ETIQUETA_INMUEBLE,
-  ETIQUETA_OPERACION,
+  ETIQUETA_QUIEN_VIVE,
   enlaceCorreo,
   enlaceWhatsapp,
   precio,
   urlFoto,
   vigencia,
 } from '../../shared/formato';
-import { COLOR_OPERACION, crearMapa, iconoPin } from '../../shared/mapa-base';
+import { COLOR_CATEGORIA, crearMapa, iconoPin, simboloCategoria } from '../../shared/mapa-base';
 
 @Component({
   selector: 'app-detalle',
@@ -59,8 +60,9 @@ export class Detalle {
   });
   protected readonly esPropia = computed(() => this.publicacion()?.propietarioId === this.sesion.usuario()?.id);
 
-  protected readonly etiquetaOperacion = ETIQUETA_OPERACION;
+  protected readonly etiquetaCategoria = ETIQUETA_CATEGORIA;
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
+  protected readonly etiquetaQuienVive = ETIQUETA_QUIEN_VIVE;
   protected readonly precio = precio;
   protected readonly urlFoto = urlFoto;
   protected readonly enlaceWhatsapp = enlaceWhatsapp;
@@ -84,9 +86,9 @@ export class Detalle {
           zoom: 16,
           scrollWheelZoom: false,
         });
-        L.marker([p.latitud, p.longitud], { icon: iconoPin(COLOR_OPERACION[p.tipoOperacion], true) }).addTo(
-          this.mapa,
-        );
+        L.marker([p.latitud, p.longitud], {
+          icon: iconoPin(COLOR_CATEGORIA[p.categoria], true, simboloCategoria(p.categoria)),
+        }).addTo(this.mapa);
       }
     });
 

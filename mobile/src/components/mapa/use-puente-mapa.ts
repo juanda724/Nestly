@@ -6,6 +6,8 @@ export interface PinMapa {
   lat: number;
   lng: number;
   color: string;
+  /** Figura blanca dentro del pin (por defecto, un punto). */
+  simbolo?: 'casa' | 'cama' | 'punto';
   titulo?: string;
 }
 

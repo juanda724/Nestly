@@ -7,6 +7,8 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.nestly.comun.Validaciones;
 import com.nestly.foto.Foto;
+import com.nestly.publicacion.Publicacion.Categoria;
+import com.nestly.publicacion.Publicacion.QuienVive;
 import com.nestly.publicacion.Publicacion.TipoInmueble;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import jakarta.validation.constraints.AssertTrue;
@@ -25,7 +27,11 @@ public final class PublicacionDtos {
     private PublicacionDtos() {
     }
 
-    /** Datos para crear o editar una publicación. */
+    /**
+     * Datos para crear o editar una publicación. El número de habitaciones y de baños aplica a casas
+     * y apartamentos; los datos de habitación solo a las habitaciones (ver {@link ReglasPublicacion}).
+     */
+    @ReglasPublicacion
     public record PublicacionRequest(
             @NotNull(message = "Indica si es arriendo o venta")
             TipoOperacion tipoOperacion,
@@ -65,12 +71,10 @@ public final class PublicacionDtos {
             @Max(value = 60, message = "El piso no es válido")
             Integer piso,
 
-            @NotNull(message = "El número de habitaciones es obligatorio")
             @Min(value = 0, message = "No puede ser negativo")
             @Max(value = 30, message = "El número de habitaciones no es válido")
             Integer habitaciones,
 
-            @NotNull(message = "El número de baños es obligatorio")
             @Min(value = 0, message = "No puede ser negativo")
             @Max(value = 20, message = "El número de baños no es válido")
             Integer banos,
@@ -88,7 +92,23 @@ public final class PublicacionDtos {
             Double latitud,
 
             @NotNull(message = "Ubica el inmueble en el mapa")
-            Double longitud) {
+            Double longitud,
+
+            // ---- Solo para habitaciones ----
+
+            Boolean banoPrivado,
+
+            Boolean amoblada,
+
+            Boolean internetIncluido,
+
+            Boolean alimentacionIncluida,
+
+            @Min(value = 1, message = "Debe haber al menos una habitación disponible")
+            @Max(value = 20, message = "Máximo 20 habitaciones disponibles")
+            Integer habitacionesDisponibles,
+
+            QuienVive quienVive) {
 
         /** Los espacios alrededor del correo (frecuentes al copiar y pegar) se quitan antes de validar. */
         public PublicacionRequest {
@@ -106,6 +126,7 @@ public final class PublicacionDtos {
     /** Versión corta para pintar el mapa y la lista. */
     public record PublicacionResumen(
             Long id,
+            Categoria categoria,
             TipoOperacion tipoOperacion,
             TipoInmueble tipoInmueble,
             Long precio,
@@ -113,6 +134,9 @@ public final class PublicacionDtos {
             Integer habitaciones,
             Integer banos,
             Integer metrosCuadrados,
+            Boolean banoPrivado,
+            Boolean amoblada,
+            Integer habitacionesDisponibles,
             Double latitud,
             Double longitud,
             String fotoPortada,
@@ -122,8 +146,9 @@ public final class PublicacionDtos {
 
         public static PublicacionResumen de(Publicacion p, Vigencia vigencia) {
             String portada = p.getFotos().isEmpty() ? null : p.getFotos().getFirst().getUrl();
-            return new PublicacionResumen(p.getId(), p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
-                    p.getBarrio(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
+            return new PublicacionResumen(p.getId(), p.getCategoria(), p.getTipoOperacion(), p.getTipoInmueble(),
+                    p.getPrecio(), p.getBarrio(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
+                    p.getBanoPrivado(), p.getAmoblada(), p.getHabitacionesDisponibles(),
                     p.getLatitud(), p.getLongitud(), portada,
                     p.getVenceEn(), vigencia.vencida(p), vigencia.porVencer(p));
         }
@@ -156,6 +181,7 @@ public final class PublicacionDtos {
     public record PublicacionDetalle(
             Long id,
             Long propietarioId,
+            Categoria categoria,
             TipoOperacion tipoOperacion,
             TipoInmueble tipoInmueble,
             Long precio,
@@ -171,6 +197,12 @@ public final class PublicacionDtos {
             Integer metrosCuadrados,
             Boolean serviciosIncluidos,
             String descripcion,
+            Boolean banoPrivado,
+            Boolean amoblada,
+            Boolean internetIncluido,
+            Boolean alimentacionIncluida,
+            Integer habitacionesDisponibles,
+            QuienVive quienVive,
             Double latitud,
             Double longitud,
             List<FotoResponse> fotos,
@@ -182,10 +214,13 @@ public final class PublicacionDtos {
 
         public static PublicacionDetalle de(Publicacion p, Vigencia vigencia) {
             return new PublicacionDetalle(p.getId(), p.getPropietario().getId(),
-                    p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
+                    p.getCategoria(), p.getTipoOperacion(), p.getTipoInmueble(), p.getPrecio(),
                     p.getContactoNombre(), p.getContactoTelefono(), p.getContactoEmail(), p.getBarrio(), p.getDireccion(),
                     p.getNombreConjunto(), p.getPiso(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
-                    p.getServiciosIncluidos(), p.getDescripcion(), p.getLatitud(), p.getLongitud(),
+                    p.getServiciosIncluidos(), p.getDescripcion(),
+                    p.getBanoPrivado(), p.getAmoblada(), p.getInternetIncluido(), p.getAlimentacionIncluida(),
+                    p.getHabitacionesDisponibles(), p.getQuienVive(),
+                    p.getLatitud(), p.getLongitud(),
                     p.getFotos().stream().map(FotoResponse::de).toList(),
                     p.getCreadoEn(), p.getActualizadoEn(),
                     p.getVenceEn(), vigencia.vencida(p), vigencia.porVencer(p));

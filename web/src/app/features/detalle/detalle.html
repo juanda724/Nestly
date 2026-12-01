@@ -60,24 +60,53 @@
 
         <!-- Información -->
         <section class="panel">
-          <span
-            class="etiqueta"
-            [class.etiqueta--arriendo]="p.tipoOperacion === 'ARRIENDO'"
-            [class.etiqueta--venta]="p.tipoOperacion === 'VENTA'"
-            >{{ etiquetaOperacion[p.tipoOperacion] }}</span
-          >
+          <span class="etiqueta etiqueta--{{ p.categoria.toLowerCase() }}">{{ etiquetaCategoria[p.categoria] }}</span>
           <h1 class="detalle__titulo">{{ etiquetaInmueble[p.tipoInmueble] }} en {{ p.barrio }}</h1>
           <p class="detalle__precio">{{ precio(p.precio, p.tipoOperacion) }}</p>
 
           <dl class="datos">
-            <div>
-              <dt>Habitaciones</dt>
-              <dd>{{ p.habitaciones }}</dd>
-            </div>
-            <div>
-              <dt>Baños</dt>
-              <dd>{{ p.banos }}</dd>
-            </div>
+            @if (p.tipoInmueble === 'HABITACION') {
+              <div>
+                <dt>Baño</dt>
+                <dd>{{ p.banoPrivado ? 'Privado' : 'Compartido' }}</dd>
+              </div>
+              <div>
+                <dt>Amoblada</dt>
+                <dd>{{ p.amoblada ? 'Sí' : 'No' }}</dd>
+              </div>
+              <div>
+                <dt>Internet</dt>
+                <dd>{{ p.internetIncluido ? 'Incluido' : 'No incluido' }}</dd>
+              </div>
+              <div>
+                <dt>Alimentación</dt>
+                <dd>{{ p.alimentacionIncluida ? 'Incluida' : 'No incluida' }}</dd>
+              </div>
+              @if (p.habitacionesDisponibles) {
+                <div>
+                  <dt>Disponibles</dt>
+                  <dd>
+                    {{ p.habitacionesDisponibles }}
+                    {{ p.habitacionesDisponibles === 1 ? 'habitación' : 'habitaciones' }}
+                  </dd>
+                </div>
+              }
+              @if (p.quienVive) {
+                <div>
+                  <dt>Quién vive en el inmueble</dt>
+                  <dd>{{ etiquetaQuienVive[p.quienVive] }}</dd>
+                </div>
+              }
+            } @else {
+              <div>
+                <dt>Habitaciones</dt>
+                <dd>{{ p.habitaciones }}</dd>
+              </div>
+              <div>
+                <dt>Baños</dt>
+                <dd>{{ p.banos }}</dd>
+              </div>
+            }
             @if (p.metrosCuadrados) {
               <div>
                 <dt>Área</dt>

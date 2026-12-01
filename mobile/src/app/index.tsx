@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapaLeaflet } from '@/components/mapa/mapa-leaflet';
@@ -10,20 +10,27 @@ import { PinMapa } from '@/components/mapa/use-puente-mapa';
 import { TarjetaPublicacion } from '@/components/tarjeta-publicacion';
 import { Alerta, Boton, Cargando } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
-import { ETIQUETA_INMUEBLE, ETIQUETA_OPERACION } from '@/lib/formato';
-import { PublicacionResumen, TipoOperacion } from '@/lib/modelos';
-import { COLOR_OPERACION, colores } from '@/lib/tema';
+import { ETIQUETA_INMUEBLE } from '@/lib/formato';
+import { Categoria, PublicacionResumen } from '@/lib/modelos';
+import { COLOR_CATEGORIA, colores, simboloCategoria } from '@/lib/tema';
 
-const FILTROS: { valor: TipoOperacion | null; texto: string; color?: string }[] = [
+const FILTROS: { valor: Categoria | null; texto: string; color?: string }[] = [
   { valor: null, texto: 'Todos' },
   { valor: 'ARRIENDO', texto: 'Arriendo', color: colores.arriendo },
   { valor: 'VENTA', texto: 'Venta', color: colores.venta },
+  { valor: 'HABITACION', texto: 'Habitaciones', color: colores.habitacion },
 ];
+
+/** "Apartamento en arriendo, Centro" o "Habitación en arriendo, Centro". */
+function titulo(p: PublicacionResumen): string {
+  const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
+  return `${ETIQUETA_INMUEBLE[p.tipoInmueble]} ${operacion}, ${p.barrio}`;
+}
 
 export default function PantallaMapa() {
   const insets = useSafeAreaInsets();
   const angosto = useWindowDimensions().width < 400;
-  const [filtro, setFiltro] = useState<TipoOperacion | null>(null);
+  const [filtro, setFiltro] = useState<Categoria | null>(null);
   const [vista, setVista] = useState<'mapa' | 'lista'>('mapa');
   const [publicaciones, setPublicaciones] = useState<PublicacionResumen[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -31,12 +38,12 @@ export default function PantallaMapa() {
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
   const solicitud = useRef(0);
 
-  const cargar = useCallback(async (tipo: TipoOperacion | null) => {
+  const cargar = useCallback(async (categoria: Categoria | null) => {
     const numero = ++solicitud.current; // descarta respuestas viejas si el filtro cambia rápido
     setCargando(true);
     setError(null);
     try {
-      const lista = await api.listarPublicaciones(tipo);
+      const lista = await api.listarPublicaciones(categoria);
       if (numero === solicitud.current) {
         setPublicaciones(lista);
         setSeleccionada((actual) => (lista.some((p) => p.id === actual) ? actual : null));
@@ -61,8 +68,9 @@ export default function PantallaMapa() {
         id: p.id,
         lat: p.latitud,
         lng: p.longitud,
-        color: COLOR_OPERACION[p.tipoOperacion],
-        titulo: `${ETIQUETA_INMUEBLE[p.tipoInmueble]} en ${ETIQUETA_OPERACION[p.tipoOperacion].toLowerCase()}, ${p.barrio}`,
+        color: COLOR_CATEGORIA[p.categoria],
+        simbolo: simboloCategoria(p.categoria),
+        titulo: titulo(p),
       })),
     [publicaciones],
   );
@@ -98,7 +106,13 @@ export default function PantallaMapa() {
             <MenuUsuario />
           </View>
         </View>
-        <View style={estilos.filtros} accessibilityRole="radiogroup" accessibilityLabel="Filtrar por tipo de oferta">
+        {/* Con cuatro filtros, en celulares angostos la fila se desliza hacia los lados */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={estilos.filtros}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Filtrar por tipo de oferta">
           {FILTROS.map((f) => {
             const activo = filtro === f.valor;
             return (
@@ -113,7 +127,7 @@ export default function PantallaMapa() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       {error && (

@@ -5,8 +5,8 @@ import { ApiService } from '../../core/api.service';
 import { leerError } from '../../core/errores';
 import { PublicacionResumen } from '../../core/modelos';
 import {
+  ETIQUETA_CATEGORIA,
   ETIQUETA_INMUEBLE,
-  ETIQUETA_OPERACION,
   caracteristicas,
   precio,
   urlFoto,
@@ -54,12 +54,7 @@ function prioridad(p: PublicacionResumen): number {
               </a>
               <div class="tarjeta__cuerpo">
                 <span>
-                  <span
-                    class="etiqueta"
-                    [class.etiqueta--arriendo]="p.tipoOperacion === 'ARRIENDO'"
-                    [class.etiqueta--venta]="p.tipoOperacion === 'VENTA'"
-                    >{{ etiquetaOperacion[p.tipoOperacion] }}</span
-                  >
+                  <span class="etiqueta etiqueta--{{ p.categoria.toLowerCase() }}">{{ etiquetaCategoria[p.categoria] }}</span>
                 </span>
                 <strong class="tarjeta__precio">{{ precio(p.precio, p.tipoOperacion) }}</strong>
                 <span>{{ etiquetaInmueble[p.tipoInmueble] }} en {{ p.barrio }}</span>
@@ -162,7 +157,7 @@ export class MisPublicaciones {
   );
 
   protected readonly vigencia = vigencia;
-  protected readonly etiquetaOperacion = ETIQUETA_OPERACION;
+  protected readonly etiquetaCategoria = ETIQUETA_CATEGORIA;
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
   protected readonly precio = precio;
   protected readonly caracteristicas = caracteristicas;

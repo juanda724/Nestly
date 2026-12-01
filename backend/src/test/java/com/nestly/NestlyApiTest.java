@@ -231,6 +231,121 @@ class NestlyApiTest {
                 .andExpect(status().isNoContent());
     }
 
+    // ---------- Habitaciones ----------
+
+    @Test
+    void unaHabitacionSeGuardaConSusDatosYSeFiltraAparte() throws Exception {
+        String token = registrar(correoAleatorio());
+        String json = mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(habitacionJson("ARRIENDO")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoria").value("HABITACION"))
+                .andExpect(jsonPath("$.tipoInmueble").value("HABITACION"))
+                .andExpect(jsonPath("$.banoPrivado").value(true))
+                .andExpect(jsonPath("$.amoblada").value(false))
+                .andExpect(jsonPath("$.internetIncluido").value(true))
+                .andExpect(jsonPath("$.alimentacionIncluida").value(true))
+                .andExpect(jsonPath("$.habitacionesDisponibles").value(2))
+                .andExpect(jsonPath("$.quienVive").value("ESTUDIANTES"))
+                // El número de habitaciones y baños del inmueble completo no aplica
+                .andExpect(jsonPath("$.habitaciones").doesNotExist())
+                .andExpect(jsonPath("$.banos").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        Integer habitacion = JsonPath.read(json, "$.id");
+        Integer apartamento = crearPublicacion(token);
+
+        mvc.perform(get("/api/publicaciones").param("categoria", "HABITACION"))
+                .andExpect(jsonPath("$[*].id", hasItem(habitacion)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(apartamento))))
+                .andExpect(jsonPath("$[?(@.id == " + habitacion + ")].habitacionesDisponibles").value(hasItem(2)))
+                .andExpect(jsonPath("$[?(@.id == " + habitacion + ")].banoPrivado").value(hasItem(true)));
+        // "Arriendo" son las casas y apartamentos: las habitaciones van aparte, también con el filtro anterior
+        mvc.perform(get("/api/publicaciones").param("categoria", "ARRIENDO"))
+                .andExpect(jsonPath("$[*].id", hasItem(apartamento)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(habitacion))));
+        mvc.perform(get("/api/publicaciones").param("tipo", "ARRIENDO"))
+                .andExpect(jsonPath("$[*].id", not(hasItem(habitacion))));
+        mvc.perform(get("/api/publicaciones").param("categoria", "VENTA"))
+                .andExpect(jsonPath("$[*].id", not(hasItem(habitacion))));
+        // Sin filtro aparecen todas, cada una con su categoría
+        mvc.perform(get("/api/publicaciones"))
+                .andExpect(jsonPath("$[?(@.id == " + habitacion + ")].categoria").value(hasItem("HABITACION")))
+                .andExpect(jsonPath("$[?(@.id == " + apartamento + ")].categoria").value(hasItem("ARRIENDO")));
+    }
+
+    @Test
+    void unaHabitacionExigeSusDatosYSoloSeArrienda() throws Exception {
+        String token = registrar(correoAleatorio());
+        String sinDatos = """
+                {"tipoOperacion": "ARRIENDO", "tipoInmueble": "HABITACION", "precio": 500000,
+                 "contactoNombre": "Ana Gómez", "contactoTelefono": "3001234567", "barrio": "Centro",
+                 "direccion": "Calle 18 # 16-22", "serviciosIncluidos": true,
+                 "latitud": 4.5339, "longitud": -75.6811}""";
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(sinDatos))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.banoPrivado").value("Indica si el baño es privado o compartido"))
+                .andExpect(jsonPath("$.errores.amoblada").exists())
+                .andExpect(jsonPath("$.errores.internetIncluido").exists())
+                .andExpect(jsonPath("$.errores.alimentacionIncluida").exists())
+                .andExpect(jsonPath("$.errores.habitacionesDisponibles").exists())
+                .andExpect(jsonPath("$.errores.quienVive").exists())
+                // A una habitación no se le piden habitaciones ni baños del inmueble
+                .andExpect(jsonPath("$.errores.habitaciones").doesNotExist())
+                .andExpect(jsonPath("$.errores.banos").doesNotExist());
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(habitacionJson("VENTA")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.tipoOperacion").value("Las habitaciones solo se publican en arriendo"));
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(habitacionJson("ARRIENDO").replace("\"habitacionesDisponibles\": 2", "\"habitacionesDisponibles\": 0")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.habitacionesDisponibles").value("Debe haber al menos una habitación disponible"));
+
+        // Una casa o un apartamento siguen exigiendo habitaciones y baños
+        String sinHabitaciones = publicacionJson("VENTA", 4.5339, -75.6811, "null")
+                .replace("\"habitaciones\": 3,", "").replace("\"banos\": 2,", "");
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(sinHabitaciones))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.habitaciones").value("El número de habitaciones es obligatorio"))
+                .andExpect(jsonPath("$.errores.banos").value("El número de baños es obligatorio"));
+    }
+
+    @Test
+    void alCambiarElTipoSeDescartanLosDatosQueNoAplican() throws Exception {
+        String token = registrar(correoAleatorio());
+        Integer id = JsonPath.read(mvc.perform(post("/api/publicaciones")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(habitacionJson("ARRIENDO")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        // Pasa a ser un apartamento: los datos de la habitación se borran aunque el cliente los envíe
+        String apartamento = habitacionJson("ARRIENDO").replace("\"HABITACION\"", "\"APARTAMENTO\"")
+                .replace("\"latitud\"", "\"habitaciones\": 3, \"banos\": 2, \"latitud\"");
+        mvc.perform(put("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(apartamento))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("ARRIENDO"))
+                .andExpect(jsonPath("$.habitaciones").value(3))
+                .andExpect(jsonPath("$.banoPrivado").doesNotExist())
+                .andExpect(jsonPath("$.habitacionesDisponibles").doesNotExist())
+                .andExpect(jsonPath("$.quienVive").doesNotExist());
+
+        // Y de vuelta a habitación: se descartan las habitaciones y los baños del inmueble
+        mvc.perform(put("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(habitacionJson("ARRIENDO").replace("\"latitud\"", "\"habitaciones\": 3, \"banos\": 2, \"latitud\"")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoria").value("HABITACION"))
+                .andExpect(jsonPath("$.habitaciones").doesNotExist())
+                .andExpect(jsonPath("$.banos").doesNotExist());
+    }
+
     // ---------- Vencimiento ----------
 
     @Autowired
@@ -454,6 +569,29 @@ class NestlyApiTest {
                   "longitud": %s
                 }
                 """.formatted(tipo, servicios, lat, lng);
+    }
+
+    private static String habitacionJson(String tipo) {
+        return """
+                {
+                  "tipoOperacion": "%s",
+                  "tipoInmueble": "HABITACION",
+                  "precio": 550000,
+                  "contactoNombre": "Ana Gómez",
+                  "contactoTelefono": "3001234567",
+                  "barrio": "La Castellana",
+                  "direccion": "Carrera 15 # 12N-40",
+                  "serviciosIncluidos": true,
+                  "banoPrivado": true,
+                  "amoblada": false,
+                  "internetIncluido": true,
+                  "alimentacionIncluida": true,
+                  "habitacionesDisponibles": 2,
+                  "quienVive": "ESTUDIANTES",
+                  "latitud": 4.5339,
+                  "longitud": -75.6811
+                }
+                """.formatted(tipo);
     }
 
     private static String correoAleatorio() {

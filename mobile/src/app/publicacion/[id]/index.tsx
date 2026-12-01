@@ -14,13 +14,21 @@ import {
 } from 'react-native';
 
 import { MapaLeaflet } from '@/components/mapa/mapa-leaflet';
-import { Alerta, Boton, Cargando, EtiquetaOperacion, Panel, Subtitulo, TextoSuave, Vigencia } from '@/components/ui';
+import { Alerta, Boton, Cargando, EtiquetaCategoria, Panel, Subtitulo, TextoSuave, Vigencia } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
-import { ETIQUETA_INMUEBLE, enlaceCorreo, enlaceWhatsapp, fechaLarga, precio, urlFoto } from '@/lib/formato';
+import {
+  ETIQUETA_INMUEBLE,
+  ETIQUETA_QUIEN_VIVE,
+  enlaceCorreo,
+  enlaceWhatsapp,
+  fechaLarga,
+  precio,
+  urlFoto,
+} from '@/lib/formato';
 import { PublicacionDetalle } from '@/lib/modelos';
 import { useSesion } from '@/lib/sesion';
-import { COLOR_OPERACION, colores, radioPequeno } from '@/lib/tema';
+import { COLOR_CATEGORIA, colores, radioPequeno, simboloCategoria } from '@/lib/tema';
 
 export default function PantallaDetalle() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -102,10 +110,22 @@ export default function PantallaDetalle() {
     }
   };
 
-  const datos: [string, string][] = [
-    ['Habitaciones', String(p.habitaciones)],
-    ['Baños', String(p.banos)],
-  ];
+  const datos: [string, string][] = [];
+  if (p.tipoInmueble === 'HABITACION') {
+    datos.push(
+      ['Baño', p.banoPrivado ? 'Privado' : 'Compartido'],
+      ['Amoblada', p.amoblada ? 'Sí' : 'No'],
+      ['Internet', p.internetIncluido ? 'Incluido' : 'No incluido'],
+      ['Alimentación', p.alimentacionIncluida ? 'Incluida' : 'No incluida'],
+    );
+    if (p.habitacionesDisponibles) {
+      const n = p.habitacionesDisponibles;
+      datos.push(['Disponibles', `${n} ${n === 1 ? 'habitación' : 'habitaciones'}`]);
+    }
+    if (p.quienVive) datos.push(['Quién vive en el inmueble', ETIQUETA_QUIEN_VIVE[p.quienVive]]);
+  } else {
+    datos.push(['Habitaciones', String(p.habitaciones)], ['Baños', String(p.banos)]);
+  }
   if (p.metrosCuadrados) datos.push(['Área', `${p.metrosCuadrados} m²`]);
   if (p.piso) datos.push(['Piso', String(p.piso)]);
   if (p.tipoOperacion === 'ARRIENDO' && p.serviciosIncluidos !== null) {
@@ -162,7 +182,7 @@ export default function PantallaDetalle() {
         )}
 
         <Panel>
-          <EtiquetaOperacion tipo={p.tipoOperacion} />
+          <EtiquetaCategoria categoria={p.categoria} />
           <Text style={estilos.titulo}>
             {ETIQUETA_INMUEBLE[p.tipoInmueble]} en {p.barrio}
           </Text>
@@ -212,7 +232,7 @@ export default function PantallaDetalle() {
             <MapaLeaflet
               style={estilos.mapa}
               centro={{ lat: p.latitud, lng: p.longitud, zoom: 16 }}
-              pines={[{ id: p.id, lat: p.latitud, lng: p.longitud, color: COLOR_OPERACION[p.tipoOperacion] }]}
+              pines={[{ id: p.id, lat: p.latitud, lng: p.longitud, color: COLOR_CATEGORIA[p.categoria], simbolo: simboloCategoria(p.categoria) }]}
             />
           </View>
         </Panel>

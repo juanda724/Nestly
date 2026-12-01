@@ -2,7 +2,7 @@
   <div class="pagina-mapa__encabezado">
     <div>
       <h1>Inmuebles en Armenia</h1>
-      <p class="texto-suave">Casas y apartamentos disponibles para arrendar o comprar.</p>
+      <p class="texto-suave">Casas, apartamentos y habitaciones disponibles para arrendar o comprar.</p>
     </div>
 
     <div class="filtros" role="group" aria-label="Filtrar por tipo de oferta">
@@ -15,26 +15,18 @@
       >
         Todos
       </button>
-      <button
-        type="button"
-        class="chip"
-        [class.chip--activo]="filtro() === 'ARRIENDO'"
-        [attr.aria-pressed]="filtro() === 'ARRIENDO'"
-        (click)="cambiarFiltro('ARRIENDO')"
-      >
-        <span class="punto punto--arriendo" aria-hidden="true"></span>
-        Arriendo
-      </button>
-      <button
-        type="button"
-        class="chip"
-        [class.chip--activo]="filtro() === 'VENTA'"
-        [attr.aria-pressed]="filtro() === 'VENTA'"
-        (click)="cambiarFiltro('VENTA')"
-      >
-        <span class="punto punto--venta" aria-hidden="true"></span>
-        Venta
-      </button>
+      @for (categoria of categorias; track categoria) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip--activo]="filtro() === categoria"
+          [attr.aria-pressed]="filtro() === categoria"
+          (click)="cambiarFiltro(categoria)"
+        >
+          <span class="punto punto--{{ categoria.toLowerCase() }}" aria-hidden="true"></span>
+          {{ categoria === 'HABITACION' ? 'Habitaciones' : etiquetaCategoria[categoria] }}
+        </button>
+      }
     </div>
   </div>
 
@@ -69,12 +61,7 @@
 
             <div class="tarjeta__cuerpo">
               <span>
-                <span
-                  class="etiqueta"
-                  [class.etiqueta--arriendo]="p.tipoOperacion === 'ARRIENDO'"
-                  [class.etiqueta--venta]="p.tipoOperacion === 'VENTA'"
-                  >{{ etiquetaOperacion[p.tipoOperacion] }}</span
-                >
+                <span class="etiqueta etiqueta--{{ p.categoria.toLowerCase() }}">{{ etiquetaCategoria[p.categoria] }}</span>
               </span>
               <strong class="tarjeta__precio">{{ precio(p.precio, p.tipoOperacion) }}</strong>
               <span>{{ etiquetaInmueble[p.tipoInmueble] }} en {{ p.barrio }}</span>
@@ -93,6 +80,7 @@
               @switch (filtro()) {
                 @case ('ARRIENDO') { Por ahora no hay inmuebles en arriendo. }
                 @case ('VENTA') { Por ahora no hay inmuebles en venta. }
+                @case ('HABITACION') { Por ahora no hay habitaciones en arriendo. }
                 @default { Todavía no hay inmuebles publicados. }
               }
             </p>

@@ -10,6 +10,8 @@
   --color-arriendo-suave: #dbeafe;
   --color-venta: #dc2626;
   --color-venta-suave: #fee2e2;
+  --color-habitacion: #7c3aed;
+  --color-habitacion-suave: #ede9fe;
   --color-whatsapp: #15803d;
   --color-whatsapp-oscuro: #166534;
   --color-error: #b91c1c;
@@ -230,6 +232,11 @@ img {
   color: #991b1b;
 }
 
+.etiqueta--habitacion {
+  background: var(--color-habitacion-suave);
+  color: #5b21b6;
+}
+
 .punto {
   display: inline-block;
   width: 12px;
@@ -244,6 +251,10 @@ img {
 
 .punto--venta {
   background: var(--color-venta);
+}
+
+.punto--habitacion {
+  background: var(--color-habitacion);
 }
 
 .chip {
