@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ETIQUETA_INMUEBLE, caracteristicas, precio, urlFoto } from '@/lib/formato';
+import { ETIQUETA_INMUEBLE, caracteristicas, precio, publicadoHace, urlFoto } from '@/lib/formato';
 import { PublicacionResumen } from '@/lib/modelos';
 import { colores, radio, radioPequeno } from '@/lib/tema';
 
@@ -35,6 +35,7 @@ export function TarjetaPublicacion({
           </View>
         )}
         <View style={estilos.cuerpo}>
+          <Text style={estilos.fecha}>{publicadoHace(p.creadoEn)}</Text>
           <EtiquetaCategoria categoria={p.categoria} />
           <Text style={estilos.precio}>{precio(p.precio, p.tipoOperacion)}</Text>
           <Text style={estilos.texto} numberOfLines={1}>
@@ -65,6 +66,7 @@ const estilos = StyleSheet.create({
   sinFoto: { alignItems: 'center', justifyContent: 'center' },
   textoSinFoto: { fontSize: 12, color: colores.textoSuave },
   cuerpo: { flex: 1, gap: 2 },
+  fecha: { fontSize: 12, color: colores.textoSuave },
   precio: { fontSize: 17, fontWeight: '800', color: colores.texto, marginTop: 2 },
   texto: { fontSize: 15, color: colores.texto },
   suave: { fontSize: 13, color: colores.textoSuave },

@@ -12,6 +12,7 @@ import com.nestly.publicacion.Publicacion.QuienVive;
 import com.nestly.publicacion.Publicacion.TipoInmueble;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -28,8 +29,8 @@ public final class PublicacionDtos {
     }
 
     /**
-     * Datos para crear o editar una publicación. El número de habitaciones y de baños aplica a casas
-     * y apartamentos; los datos de habitación solo a las habitaciones (ver {@link ReglasPublicacion}).
+     * Datos para crear o editar una publicación. Qué datos aplican y cuáles son obligatorios depende
+     * del tipo de inmueble (ver {@link ReglasPublicacion}); los que no aplican se ignoran al guardar.
      */
     @ReglasPublicacion
     public record PublicacionRequest(
@@ -94,7 +95,7 @@ public final class PublicacionDtos {
             @NotNull(message = "Ubica el inmueble en el mapa")
             Double longitud,
 
-            // ---- Solo para habitaciones ----
+            // ---- Habitaciones ----
 
             Boolean banoPrivado,
 
@@ -108,18 +109,39 @@ public final class PublicacionDtos {
             @Max(value = 20, message = "Máximo 20 habitaciones disponibles")
             Integer habitacionesDisponibles,
 
-            QuienVive quienVive) {
+            QuienVive quienVive,
+
+            // ---- Locales y oficinas ----
+
+            @Min(value = 0, message = "No puede ser negativo")
+            @Max(value = 100, message = "El número de parqueaderos no es válido")
+            Integer parqueaderos,
+
+            @Min(value = 0, message = "No puede ser negativo")
+            @Max(value = 100, message = "El número de divisiones no es válido")
+            Integer divisiones,
+
+            // ---- Solo para lotes ----
+
+            @Positive(message = "El frente debe ser mayor que cero")
+            @DecimalMax(value = "10000", message = "El frente no es válido")
+            Double frenteMetros,
+
+            @Positive(message = "El fondo debe ser mayor que cero")
+            @DecimalMax(value = "10000", message = "El fondo no es válido")
+            Double fondoMetros) {
 
         /** Los espacios alrededor del correo (frecuentes al copiar y pegar) se quitan antes de validar. */
         public PublicacionRequest {
             contactoEmail = contactoEmail == null ? null : contactoEmail.trim();
         }
 
-        /** En arriendo es obligatorio decir si los servicios públicos están incluidos. */
+        /** En arriendo es obligatorio decir si los servicios públicos están incluidos (salvo en un lote). */
         @JsonIgnore
         @AssertTrue(message = "Indica si los servicios públicos están incluidos en el arriendo")
         public boolean isServiciosIncluidosValido() {
-            return tipoOperacion != TipoOperacion.ARRIENDO || serviciosIncluidos != null;
+            return tipoOperacion != TipoOperacion.ARRIENDO || tipoInmueble == TipoInmueble.LOTE
+                    || serviciosIncluidos != null;
         }
     }
 
@@ -140,6 +162,7 @@ public final class PublicacionDtos {
             Double latitud,
             Double longitud,
             String fotoPortada,
+            Instant creadoEn,
             Instant venceEn,
             boolean vencida,
             boolean porVencer) {
@@ -150,7 +173,7 @@ public final class PublicacionDtos {
                     p.getPrecio(), p.getBarrio(), p.getHabitaciones(), p.getBanos(), p.getMetrosCuadrados(),
                     p.getBanoPrivado(), p.getAmoblada(), p.getHabitacionesDisponibles(),
                     p.getLatitud(), p.getLongitud(), portada,
-                    p.getVenceEn(), vigencia.vencida(p), vigencia.porVencer(p));
+                    p.getCreadoEn(), p.getVenceEn(), vigencia.vencida(p), vigencia.porVencer(p));
         }
     }
 
@@ -203,6 +226,10 @@ public final class PublicacionDtos {
             Boolean alimentacionIncluida,
             Integer habitacionesDisponibles,
             QuienVive quienVive,
+            Integer parqueaderos,
+            Integer divisiones,
+            Double frenteMetros,
+            Double fondoMetros,
             Double latitud,
             Double longitud,
             List<FotoResponse> fotos,
@@ -220,6 +247,8 @@ public final class PublicacionDtos {
                     p.getServiciosIncluidos(), p.getDescripcion(),
                     p.getBanoPrivado(), p.getAmoblada(), p.getInternetIncluido(), p.getAlimentacionIncluida(),
                     p.getHabitacionesDisponibles(), p.getQuienVive(),
+                    p.getParqueaderos(), p.getDivisiones(),
+                    p.getFrenteMetros(), p.getFondoMetros(),
                     p.getLatitud(), p.getLongitud(),
                     p.getFotos().stream().map(FotoResponse::de).toList(),
                     p.getCreadoEn(), p.getActualizadoEn(),

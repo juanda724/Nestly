@@ -61,12 +61,24 @@ public class DatosDemo implements ApplicationRunner {
     private record Ejemplo(TipoOperacion operacion, TipoInmueble inmueble, long precio, String barrio,
                            String direccion, String conjunto, Integer piso, Integer habitaciones, Integer banos,
                            Integer metros, Boolean servicios, String descripcion, double lat, double lng,
-                           Color color, Cuarto cuarto) {
+                           Color color, DatosDelTipo datos) {
+    }
+
+    /** Datos que solo tienen algunos tipos de inmueble. */
+    private sealed interface DatosDelTipo permits Cuarto, Comercial, Terreno {
     }
 
     /** Datos propios de una habitación. */
     private record Cuarto(boolean banoPrivado, boolean amoblada, boolean internet, boolean alimentacion,
-                          int disponibles, QuienVive quienVive) {
+                          int disponibles, QuienVive quienVive) implements DatosDelTipo {
+    }
+
+    /** Datos opcionales de un local o de una oficina (las divisiones son solo de oficinas). */
+    private record Comercial(Integer parqueaderos, Integer divisiones) implements DatosDelTipo {
+    }
+
+    /** Medidas opcionales de un lote. */
+    private record Terreno(Double frente, Double fondo) implements DatosDelTipo {
     }
 
     @Override
@@ -120,9 +132,27 @@ public class DatosDemo implements ApplicationRunner {
                         "Calle 18 # 16-22", null, null, null, null, null, true,
                         "Habitación en casa de familia con desayuno y comida incluidos.",
                         4.5360, -75.6725, new Color(0x9333ea),
-                        new Cuarto(false, true, true, true, 1, QuienVive.FAMILIA)));
+                        new Cuarto(false, true, true, true, 1, QuienVive.FAMILIA)),
+                new Ejemplo(TipoOperacion.ARRIENDO, TipoInmueble.LOCAL, 2_500_000, "Centro",
+                        "Carrera 14 # 18-35", null, 1, null, 1, 45, false,
+                        "Local a la calle sobre vía principal, con alto flujo peatonal. Esquinero.",
+                        4.5352, -75.6762, new Color(0x1d4ed8),
+                        new Comercial(null, null)),
+                new Ejemplo(TipoOperacion.VENTA, TipoInmueble.OFICINA, 320_000_000, "La Castellana",
+                        "Avenida Bolívar # 14N-50", "Edificio Bolívar Empresarial", 6, null, 2, 80, null,
+                        "Oficina sin amoblar, con recepción, sala de juntas y vista a la avenida.",
+                        4.5505, -75.6640, new Color(0x991b1b),
+                        new Comercial(1, 3)),
+                new Ejemplo(TipoOperacion.VENTA, TipoInmueble.LOTE, 180_000_000, "Puerto Espejo",
+                        "Calle 60 # 25-10", null, null, null, null, 300, null,
+                        "Lote esquinero de uso residencial, con terreno inclinado y servicios de agua, luz y "
+                                + "alcantarillado. Tiene licencia para construir vivienda de dos pisos.",
+                        4.5050, -75.7000, new Color(0x4d7c0f),
+                        new Terreno(12.0, 25.0)));
 
-        // Para ver todos los estados: la 2.ª ya venció (no sale en el mapa) y la 5.ª vence en 3 días
+        // Días desde que se publicó cada ejemplo, para ver "hoy", "ayer", "hace N días" y "hace 1 mes".
+        // La 2.ª ya venció (no sale en el mapa) y la 5.ª vence en 3 días: los vencimientos son a los 60 días.
+        int[] publicadaHace = {0, 62, 1, 4, 57, 9, 15, 2, 23, 6, 35, 12};
         Instant ahora = Instant.now();
         int numero = 0;
         for (Ejemplo e : ejemplos) {
@@ -146,13 +176,24 @@ public class DatosDemo implements ApplicationRunner {
             p.setMetrosCuadrados(e.metros());
             p.setServiciosIncluidos(e.servicios());
             p.setDescripcion(e.descripcion());
-            if (e.cuarto() != null) {
-                p.setBanoPrivado(e.cuarto().banoPrivado());
-                p.setAmoblada(e.cuarto().amoblada());
-                p.setInternetIncluido(e.cuarto().internet());
-                p.setAlimentacionIncluida(e.cuarto().alimentacion());
-                p.setHabitacionesDisponibles(e.cuarto().disponibles());
-                p.setQuienVive(e.cuarto().quienVive());
+            switch (e.datos()) {
+                case Cuarto c -> {
+                    p.setBanoPrivado(c.banoPrivado());
+                    p.setAmoblada(c.amoblada());
+                    p.setInternetIncluido(c.internet());
+                    p.setAlimentacionIncluida(c.alimentacion());
+                    p.setHabitacionesDisponibles(c.disponibles());
+                    p.setQuienVive(c.quienVive());
+                }
+                case Comercial c -> {
+                    p.setParqueaderos(c.parqueaderos());
+                    p.setDivisiones(c.divisiones());
+                }
+                case Terreno t -> {
+                    p.setFrenteMetros(t.frente());
+                    p.setFondoMetros(t.fondo());
+                }
+                case null -> { }
             }
             p.setLatitud(e.lat());
             p.setLongitud(e.lng());
@@ -160,11 +201,9 @@ public class DatosDemo implements ApplicationRunner {
                 String archivo = fotos.guardar(imagen(e.color(), i == 2), TipoImagen.PNG);
                 p.getFotos().add(new Foto(p, archivo, i));
             }
-            p.vigenteHasta(switch (numero) {
-                case 2 -> ahora.minus(2, ChronoUnit.DAYS);
-                case 5 -> ahora.plus(3, ChronoUnit.DAYS);
-                default -> ahora.plus(60, ChronoUnit.DAYS);
-            });
+            Instant publicada = ahora.minus(numero <= publicadaHace.length ? publicadaHace[numero - 1] : 0, ChronoUnit.DAYS);
+            p.publicadaEl(publicada);
+            p.vigenteHasta(publicada.plus(60, ChronoUnit.DAYS));
             publicaciones.save(p);
         }
         log.info("Modo demo: {} publicaciones de ejemplo. Cuentas: demo@nestly.co y admin@nestly.co (clave {})",

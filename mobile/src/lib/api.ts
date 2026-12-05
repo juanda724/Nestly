@@ -1,6 +1,7 @@
 import { API_URL } from './config';
 import {
   Categoria,
+  GrupoInmueble,
   AuthResponse,
   DireccionSugerida,
   Foto,
@@ -99,8 +100,10 @@ export const api = {
   actualizarPerfil: (datos: { nombre: string; telefono: string | null }) =>
     solicitud<Usuario>('/api/usuarios/me', { metodo: 'PUT', cuerpo: datos }),
 
-  listarPublicaciones: (categoria: Categoria | null) =>
-    solicitud<PublicacionResumen[]>(`/api/publicaciones${categoria ? `?categoria=${categoria}` : ''}`),
+  listarPublicaciones: (categoria: Categoria | null, grupo: GrupoInmueble | null = null) => {
+    const filtros = [categoria && `categoria=${categoria}`, grupo && `grupo=${grupo}`].filter(Boolean);
+    return solicitud<PublicacionResumen[]>(`/api/publicaciones${filtros.length ? `?${filtros.join('&')}` : ''}`);
+  },
 
   obtenerPublicacion: (id: number) => solicitud<PublicacionDetalle>(`/api/publicaciones/${id}`),
 

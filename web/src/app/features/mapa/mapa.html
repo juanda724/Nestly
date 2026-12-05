@@ -2,30 +2,36 @@
   <div class="pagina-mapa__encabezado">
     <div>
       <h1>Inmuebles en Armenia</h1>
-      <p class="texto-suave">Casas, apartamentos y habitaciones disponibles para arrendar o comprar.</p>
+      <p class="texto-suave">Viviendas, habitaciones, locales, oficinas y lotes para arrendar o comprar.</p>
     </div>
 
-    <div class="filtros" role="group" aria-label="Filtrar por tipo de oferta">
-      <button
-        type="button"
-        class="chip"
-        [class.chip--activo]="filtro() === null"
-        [attr.aria-pressed]="filtro() === null"
-        (click)="cambiarFiltro(null)"
-      >
-        Todos
-      </button>
-      @for (categoria of categorias; track categoria) {
+    <div class="filtros-contenedor">
+      <div class="filtros" role="group" aria-label="Filtrar por tipo de oferta">
         <button
           type="button"
           class="chip"
-          [class.chip--activo]="filtro() === categoria"
-          [attr.aria-pressed]="filtro() === categoria"
-          (click)="cambiarFiltro(categoria)"
+          [class.chip--activo]="filtro() === null"
+          [attr.aria-pressed]="filtro() === null"
+          (click)="cambiarFiltro(null)"
         >
-          <span class="punto punto--{{ categoria.toLowerCase() }}" aria-hidden="true"></span>
-          {{ categoria === 'HABITACION' ? 'Habitaciones' : etiquetaCategoria[categoria] }}
+          Todos
         </button>
+        @for (categoria of categorias; track categoria) {
+          <button
+            type="button"
+            class="chip"
+            [class.chip--activo]="filtro() === categoria"
+            [attr.aria-pressed]="filtro() === categoria"
+            (click)="cambiarFiltro(categoria)"
+          >
+            <span class="punto punto--{{ categoria.toLowerCase() }}" aria-hidden="true"></span>
+            {{ categoria === 'HABITACION' ? 'Habitaciones' : etiquetaCategoria[categoria] }}
+          </button>
+        }
+      </div>
+
+      @if (filtro() !== 'HABITACION') {
+        <app-filtro-tipo [valor]="grupo()" (valorChange)="cambiarGrupo($event)" />
       }
     </div>
   </div>
@@ -60,6 +66,7 @@
             </button>
 
             <div class="tarjeta__cuerpo">
+              <span class="tarjeta__fecha">{{ publicadoHace(p.creadoEn) }}</span>
               <span>
                 <span class="etiqueta etiqueta--{{ p.categoria.toLowerCase() }}">{{ etiquetaCategoria[p.categoria] }}</span>
               </span>
@@ -77,11 +84,15 @@
         } @empty {
           <div class="vacio">
             <p>
-              @switch (filtro()) {
-                @case ('ARRIENDO') { Por ahora no hay inmuebles en arriendo. }
-                @case ('VENTA') { Por ahora no hay inmuebles en venta. }
-                @case ('HABITACION') { Por ahora no hay habitaciones en arriendo. }
-                @default { Todavía no hay inmuebles publicados. }
+              @if (grupo()) {
+                Por ahora no hay inmuebles con estos filtros.
+              } @else {
+                @switch (filtro()) {
+                  @case ('ARRIENDO') { Por ahora no hay inmuebles en arriendo. }
+                  @case ('VENTA') { Por ahora no hay inmuebles en venta. }
+                  @case ('HABITACION') { Por ahora no hay habitaciones en arriendo. }
+                  @default { Todavía no hay inmuebles publicados. }
+                }
               }
             </p>
             <a routerLink="/publicar" class="boton boton--primario">Publicar un inmueble</a>

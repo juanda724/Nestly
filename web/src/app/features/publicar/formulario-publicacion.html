@@ -76,7 +76,7 @@
           }
         </div>
         <div class="campo" [class.campo--invalido]="errorDe('nombreConjunto')">
-          <label for="conjunto">Conjunto o edificio <span class="campo__opcional">(opcional)</span></label>
+          <label for="conjunto">{{ etiquetaConjunto() }} <span class="campo__opcional">(opcional)</span></label>
           <input id="conjunto" formControlName="nombreConjunto" />
           @if (errorDe('nombreConjunto'); as m) {
             <p class="campo__error">{{ m }}</p>
@@ -133,14 +133,16 @@
         }
       </div>
 
-      <div class="campo campo--corto" [class.campo--invalido]="errorDe('piso')">
-        <label for="piso">Piso <span class="campo__opcional">(opcional)</span></label>
-        <input id="piso" type="number" inputmode="numeric" min="1" formControlName="piso" />
-        <p class="campo__ayuda">Ejemplo: 3 para un tercer piso.</p>
-        @if (errorDe('piso'); as m) {
-          <p class="campo__error">{{ m }}</p>
-        }
-      </div>
+      @if (!esLote()) {
+        <div class="campo campo--corto" [class.campo--invalido]="errorDe('piso')">
+          <label for="piso">Piso <span class="campo__opcional">(opcional)</span></label>
+          <input id="piso" type="number" inputmode="numeric" min="1" formControlName="piso" />
+          <p class="campo__ayuda">Ejemplo: 3 para un tercer piso.</p>
+          @if (errorDe('piso'); as m) {
+            <p class="campo__error">{{ m }}</p>
+          }
+        </div>
+      }
     </fieldset>
 
     <!-- 3. Características -->
@@ -255,15 +257,41 @@
             }
           </div>
         </div>
-      } @else {
+      } @else if (esLote()) {
         <div class="fila">
-          <div class="campo" [class.campo--invalido]="errorDe('habitaciones')">
-            <label for="habitaciones">Habitaciones</label>
-            <input id="habitaciones" type="number" inputmode="numeric" min="0" formControlName="habitaciones" />
-            @if (errorDe('habitaciones'); as m) {
+          <div class="campo" [class.campo--invalido]="errorDe('metrosCuadrados')">
+            <label for="metros">Área en m²</label>
+            <input id="metros" type="number" inputmode="numeric" min="1" formControlName="metrosCuadrados" />
+            @if (errorDe('metrosCuadrados'); as m) {
               <p class="campo__error">{{ m }}</p>
             }
           </div>
+          <div class="campo" [class.campo--invalido]="errorDe('frenteMetros')">
+            <label for="frente">Frente en metros <span class="campo__opcional">(opcional)</span></label>
+            <input id="frente" type="number" inputmode="decimal" min="0.1" step="0.1" formControlName="frenteMetros" />
+            @if (errorDe('frenteMetros'); as m) {
+              <p class="campo__error">{{ m }}</p>
+            }
+          </div>
+          <div class="campo" [class.campo--invalido]="errorDe('fondoMetros')">
+            <label for="fondo">Fondo en metros <span class="campo__opcional">(opcional)</span></label>
+            <input id="fondo" type="number" inputmode="decimal" min="0.1" step="0.1" formControlName="fondoMetros" />
+            @if (errorDe('fondoMetros'); as m) {
+              <p class="campo__error">{{ m }}</p>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="fila">
+          @if (esVivienda()) {
+            <div class="campo" [class.campo--invalido]="errorDe('habitaciones')">
+              <label for="habitaciones">Habitaciones</label>
+              <input id="habitaciones" type="number" inputmode="numeric" min="0" formControlName="habitaciones" />
+              @if (errorDe('habitaciones'); as m) {
+                <p class="campo__error">{{ m }}</p>
+              }
+            </div>
+          }
           <div class="campo" [class.campo--invalido]="errorDe('banos')">
             <label for="banos">Baños</label>
             <input id="banos" type="number" inputmode="numeric" min="0" formControlName="banos" />
@@ -272,16 +300,43 @@
             }
           </div>
           <div class="campo" [class.campo--invalido]="errorDe('metrosCuadrados')">
-            <label for="metros">Área en m² <span class="campo__opcional">(opcional)</span></label>
+            <label for="metros">
+              Área en m²
+              @if (esVivienda()) {
+                <span class="campo__opcional">(opcional)</span>
+              }
+            </label>
             <input id="metros" type="number" inputmode="numeric" min="1" formControlName="metrosCuadrados" />
             @if (errorDe('metrosCuadrados'); as m) {
               <p class="campo__error">{{ m }}</p>
             }
           </div>
         </div>
+
+        @if (!esVivienda()) {
+          <div class="fila">
+            @if (tipo() === 'OFICINA') {
+              <div class="campo" [class.campo--invalido]="errorDe('divisiones')">
+                <label for="divisiones">Divisiones <span class="campo__opcional">(opcional)</span></label>
+                <input id="divisiones" type="number" inputmode="numeric" min="0" formControlName="divisiones" />
+                <p class="campo__ayuda">Oficinas o espacios separados dentro de la oficina.</p>
+                @if (errorDe('divisiones'); as m) {
+                  <p class="campo__error">{{ m }}</p>
+                }
+              </div>
+            }
+            <div class="campo" [class.campo--invalido]="errorDe('parqueaderos')">
+              <label for="parqueaderos">Parqueaderos <span class="campo__opcional">(opcional)</span></label>
+              <input id="parqueaderos" type="number" inputmode="numeric" min="0" formControlName="parqueaderos" />
+              @if (errorDe('parqueaderos'); as m) {
+                <p class="campo__error">{{ m }}</p>
+              }
+            </div>
+          </div>
+        }
       }
 
-      @if (esArriendo()) {
+      @if (esArriendo() && !esLote()) {
         <div class="campo" [class.campo--invalido]="errorDe('serviciosIncluidos')">
           <span class="campo__titulo" id="titulo-servicios">¿Los servicios públicos están incluidos en el arriendo?</span>
           <div class="opciones" role="radiogroup" aria-labelledby="titulo-servicios">
@@ -306,7 +361,7 @@
           id="descripcion"
           formControlName="descripcion"
           maxlength="2000"
-          placeholder="Ejemplo: apartamento iluminado, con balcón, cerca al parque y a rutas de bus."
+          [placeholder]="ejemploDescripcion()"
         ></textarea>
         <p class="campo__ayuda">{{ largoDescripcion().length }} / 2000</p>
         @if (errorDe('descripcion'); as m) {

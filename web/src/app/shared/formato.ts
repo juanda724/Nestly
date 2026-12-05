@@ -1,5 +1,12 @@
 import { API_URL } from '../core/config';
-import { Categoria, PublicacionDetalle, QuienVive, TipoInmueble, TipoOperacion } from '../core/modelos';
+import {
+  Categoria,
+  GrupoInmueble,
+  PublicacionDetalle,
+  QuienVive,
+  TipoInmueble,
+  TipoOperacion,
+} from '../core/modelos';
 
 const PESOS = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -17,7 +24,15 @@ export const ETIQUETA_INMUEBLE: Record<TipoInmueble, string> = {
   APARTAMENTO: 'Apartamento',
   APARTAESTUDIO: 'Apartaestudio',
   HABITACION: 'Habitación',
+  LOCAL: 'Local',
+  OFICINA: 'Oficina',
+  LOTE: 'Lote',
 };
+
+/** Casa, apartamento o apartaestudio: se describen con habitaciones y baños. */
+export function esViviendaCompleta(tipo: TipoInmueble): boolean {
+  return tipo === 'CASA' || tipo === 'APARTAMENTO' || tipo === 'APARTAESTUDIO';
+}
 
 /** Etiqueta del filtro y del distintivo de color de cada publicación. */
 export const ETIQUETA_CATEGORIA: Record<Categoria, string> = {
@@ -25,6 +40,54 @@ export const ETIQUETA_CATEGORIA: Record<Categoria, string> = {
   VENTA: 'Venta',
   HABITACION: 'Habitación',
 };
+
+/** Opciones del desplegable de tipo de inmueble del mapa. */
+export const ETIQUETA_GRUPO: Record<GrupoInmueble, string> = {
+  VIVIENDA: 'Vivienda',
+  LOCAL: 'Local',
+  OFICINA: 'Oficina',
+  LOTE: 'Lote',
+};
+
+/** Nombre del campo "conjunto" según el tipo: un local suele estar en un centro comercial. */
+export function etiquetaConjunto(tipo: TipoInmueble): string {
+  switch (tipo) {
+    case 'LOCAL':
+      return 'Centro comercial o edificio';
+    case 'OFICINA':
+      return 'Edificio';
+    case 'LOTE':
+      return 'Conjunto o condominio';
+    default:
+      return 'Conjunto o edificio';
+  }
+}
+
+/**
+ * Ejemplo de descripción según el tipo. En locales, oficinas y lotes sugiere los datos que no tienen
+ * campo propio (a la calle o en centro comercial, amoblada, uso de suelo, terreno, servicios).
+ */
+export function ejemploDescripcion(tipo: TipoInmueble): string {
+  switch (tipo) {
+    case 'LOCAL':
+      return 'Ejemplo: local a la calle, esquinero, con mezanine y alto flujo peatonal.';
+    case 'OFICINA':
+      return 'Ejemplo: oficina amoblada, con recepción, sala de juntas y vista a la avenida.';
+    case 'LOTE':
+      return 'Ejemplo: lote plano de uso residencial, con agua, luz y alcantarillado.';
+    case 'HABITACION':
+      return 'Ejemplo: habitación iluminada, cerca a la universidad, en casa tranquila.';
+    default:
+      return 'Ejemplo: apartamento iluminado, con balcón, cerca al parque y a rutas de bus.';
+  }
+}
+
+const METROS = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+/** "8,5 m" */
+export function metros(valor: number): string {
+  return `${METROS.format(valor)} m`;
+}
 
 export const ETIQUETA_QUIEN_VIVE: Record<QuienVive, string> = {
   PROPIETARIO: 'El propietario',
@@ -35,9 +98,10 @@ export const ETIQUETA_QUIEN_VIVE: Record<QuienVive, string> = {
 };
 
 /** "la habitación", "el apartamento": para armar frases como "vi en Nestly la casa en arriendo". */
-function inmuebleConArticulo(tipo: TipoInmueble): string {
+export function inmuebleConArticulo(tipo: TipoInmueble): string {
   const nombre = ETIQUETA_INMUEBLE[tipo].toLowerCase();
-  return tipo === 'CASA' || tipo === 'HABITACION' ? `la ${nombre}` : `el ${nombre}`;
+  const femenino = tipo === 'CASA' || tipo === 'HABITACION' || tipo === 'OFICINA';
+  return femenino ? `la ${nombre}` : `el ${nombre}`;
 }
 
 /** "$ 1.200.000" */
@@ -56,8 +120,10 @@ export function urlFoto(ruta: string): string {
 }
 
 /**
- * "3 habitaciones · 2 baños · 75 m²" para casas y apartamentos;
- * "Baño privado · Amoblada · 2 disponibles" para habitaciones.
+ * Resumen corto según el tipo de inmueble:
+ * "3 habitaciones · 2 baños · 75 m²" (casas y apartamentos),
+ * "Baño privado · Amoblada · 2 disponibles" (habitaciones),
+ * "1 baño · 45 m²" (locales y oficinas) y "300 m²" (lotes).
  */
 export function caracteristicas(p: {
   tipoInmueble?: TipoInmueble;
@@ -69,23 +135,34 @@ export function caracteristicas(p: {
   habitacionesDisponibles?: number | null;
 }): string {
   const partes: string[] = [];
-  if (p.tipoInmueble === 'HABITACION') {
-    if (p.banoPrivado != null) {
-      partes.push(p.banoPrivado ? 'Baño privado' : 'Baño compartido');
-    }
-    if (p.amoblada != null) {
-      partes.push(p.amoblada ? 'Amoblada' : 'Sin amoblar');
-    }
-    if (p.habitacionesDisponibles != null && p.habitacionesDisponibles > 1) {
-      partes.push(`${p.habitacionesDisponibles} disponibles`);
-    }
-  } else {
-    if (p.habitaciones != null) {
-      partes.push(`${p.habitaciones} ${p.habitaciones === 1 ? 'habitación' : 'habitaciones'}`);
-    }
+  const banos = () => {
     if (p.banos != null) {
       partes.push(`${p.banos} ${p.banos === 1 ? 'baño' : 'baños'}`);
     }
+  };
+  switch (p.tipoInmueble) {
+    case 'HABITACION':
+      if (p.banoPrivado != null) {
+        partes.push(p.banoPrivado ? 'Baño privado' : 'Baño compartido');
+      }
+      if (p.amoblada != null) {
+        partes.push(p.amoblada ? 'Amoblada' : 'Sin amoblar');
+      }
+      if (p.habitacionesDisponibles != null && p.habitacionesDisponibles > 1) {
+        partes.push(`${p.habitacionesDisponibles} disponibles`);
+      }
+      break;
+    case 'LOCAL':
+    case 'OFICINA':
+      banos();
+      break;
+    case 'LOTE':
+      break; // solo el área
+    default:
+      if (p.habitaciones != null) {
+        partes.push(`${p.habitaciones} ${p.habitaciones === 1 ? 'habitación' : 'habitaciones'}`);
+      }
+      banos();
   }
   if (p.metrosCuadrados) {
     partes.push(`${p.metrosCuadrados} m²`);
@@ -117,6 +194,44 @@ export function enlaceCorreo(p: PublicacionDetalle): string | null {
 }
 
 const FECHA_LARGA = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+const FECHA_COLOMBIA = new Intl.DateTimeFormat('es-CO', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'America/Bogota',
+});
+const DIA_MS = 86_400_000;
+/** Colombia está en UTC-5 todo el año (no tiene horario de verano). */
+const DESFASE_COLOMBIA_MS = 5 * 3_600_000;
+
+/** Día de calendario en Colombia, para contar días sin depender de la zona horaria del dispositivo. */
+function diaEnColombia(ms: number): number {
+  return Math.floor((ms - DESFASE_COLOMBIA_MS) / DIA_MS);
+}
+
+/**
+ * Texto de las tarjetas: "Publicado hoy", "Publicado ayer", "Publicado hace 9 días" y, desde los 31 días,
+ * "Publicado hace 1 mes" o "hace 2 meses". Cuenta días de calendario: lo de anoche es "ayer".
+ */
+export function publicadoHace(iso: string, ahora: number = Date.now()): string {
+  const dias = diaEnColombia(ahora) - diaEnColombia(new Date(iso).getTime());
+  if (dias <= 0) {
+    return 'Publicado hoy';
+  }
+  if (dias === 1) {
+    return 'Publicado ayer';
+  }
+  if (dias <= 30) {
+    return `Publicado hace ${dias} días`;
+  }
+  const meses = Math.floor(dias / 30);
+  return meses === 1 ? 'Publicado hace 1 mes' : `Publicado hace ${meses} meses`;
+}
+
+/** Texto del detalle: "Publicado el 25 de noviembre de 2026", con la fecha de Colombia. */
+export function fechaPublicacion(iso: string): string {
+  return `Publicado el ${FECHA_COLOMBIA.format(new Date(iso))}`;
+}
 
 export type EstadoVigencia = 'vigente' | 'por-vencer' | 'vencida';
 

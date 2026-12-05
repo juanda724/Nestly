@@ -1,6 +1,6 @@
 # Nestly
 
-Plataforma para consultar en un mapa las casas y apartamentos disponibles en **arriendo** (azul) o **venta** (rojo), y las **habitaciones** en arriendo (morado), en Armenia, Quindío. Los propietarios publican sus inmuebles y los interesados los contactan por WhatsApp.
+Plataforma para consultar en un mapa los inmuebles disponibles en **arriendo** (azul) o **venta** (rojo), y las **habitaciones** en arriendo (morado), en Armenia, Quindío. Se publican casas, apartamentos, apartaestudios, habitaciones, locales, oficinas y lotes. Los propietarios publican sus inmuebles y los interesados los contactan por WhatsApp.
 
 | Módulo     | Descripción                                   | Estado         |
 |------------|-----------------------------------------------|----------------|
@@ -17,7 +17,7 @@ Plataforma para consultar en un mapa las casas y apartamentos disponibles en **a
 
 ## Inicio rápido (modo demo)
 
-El modo demo ejecuta la API con una base de datos H2 en memoria y datos de ejemplo en Armenia, sin necesidad de PostgreSQL. Los datos se reinician cada vez que se detiene la API. Entre los ejemplos hay una publicación vencida, otra que vence en 3 días y dos habitaciones, para ver todos los estados de vigencia y las tres categorías del mapa.
+El modo demo ejecuta la API con una base de datos H2 en memoria y datos de ejemplo en Armenia, sin necesidad de PostgreSQL. Los datos se reinician cada vez que se detiene la API. Entre los ejemplos hay una publicación vencida, otra que vence en 3 días, dos habitaciones, un local, una oficina y un lote, para ver todos los estados de vigencia, las tres categorías del mapa y todas las figuras de los pines. Las fechas de publicación de los ejemplos van de hoy a hace más de un mes.
 
 En una terminal:
 
@@ -109,8 +109,11 @@ La aplicación se abre en el celular con **Expo Go**, escaneando el código QR q
 
 ### Funcionalidades
 
-- Mapa de Armenia con pines azules (arriendo), rojos (venta) y morados (habitaciones), filtro por categoría y lista sincronizada con el mapa. Cada pin lleva una casa o una cama dentro, para no depender solo del color.
+- Mapa de Armenia con pines azules (arriendo), rojos (venta) y morados (habitaciones) y lista sincronizada con el mapa. Dentro de cada pin, una figura indica el tipo de inmueble: casa (casas, apartamentos y apartaestudios), cama (habitaciones), tienda (locales), maletín (oficinas) y bandera (lotes).
+- Dos filtros combinables: tipo de oferta (arriendo, venta o habitaciones) y, en un desplegable, tipo de inmueble (vivienda, local, oficina o lote). El desplegable se oculta al elegir habitaciones.
 - Publicación de habitaciones en arriendo con sus propios datos: baño privado o compartido, amoblada, internet y alimentación incluidos, cantidad de habitaciones disponibles y quién vive en el inmueble.
+- Publicación de locales, oficinas y lotes, en arriendo o en venta, con los datos propios de cada tipo.
+- Fecha de publicación en cada inmueble: en las tarjetas, relativa ("Publicado hace 9 días"); en el detalle, exacta ("Publicado el 25 de noviembre de 2026").
 - Detalle del inmueble con galería de fotos, características, ubicación y botón de contacto por WhatsApp con un mensaje predefinido.
 - Registro e inicio de sesión con correo y contraseña o con Google. La consulta y el contacto no requieren cuenta.
 - Formulario de publicación con búsqueda de dirección, pin arrastrable, carga de hasta 8 fotos y contacto precargado desde el perfil. El correo de contacto es opcional.
@@ -143,7 +146,7 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 | POST   | `/api/auth/google`                       | Público                | Inicio de sesión con el ID token de Google; crea la cuenta si no existe |
 | GET    | `/api/usuarios/me`                       | Autenticado            | Perfil del usuario autenticado |
 | PUT    | `/api/usuarios/me`                       | Autenticado            | Actualización de nombre y celular |
-| GET    | `/api/publicaciones?categoria=HABITACION` | Público               | Publicaciones para el mapa (`categoria` opcional: `ARRIENDO`, `VENTA` o `HABITACION`; `ARRIENDO` no incluye las habitaciones). Se acepta también el parámetro anterior `tipo=ARRIENDO` o `tipo=VENTA` |
+| GET    | `/api/publicaciones?categoria=VENTA&grupo=OFICINA` | Público    | Publicaciones para el mapa. Filtros opcionales y combinables: `categoria` (`ARRIENDO`, `VENTA` o `HABITACION`; `ARRIENDO` no incluye las habitaciones) y `grupo` (`VIVIENDA`, que incluye las habitaciones; `LOCAL`; `OFICINA`; `LOTE`). Se acepta también el parámetro anterior `tipo=ARRIENDO` o `tipo=VENTA` |
 | GET    | `/api/publicaciones/{id}`                | Público                | Detalle con fotos y datos de contacto. Si está vencida, solo la ven el propietario y los administradores |
 | POST   | `/api/publicaciones/{id}/renovar`        | Propietario            | Deja la publicación vigente 60 días más, contados desde la renovación |
 | POST   | `/api/admin/avisos-vencimiento`          | Administrador          | Ejecuta en el momento la revisión de avisos por correo (normalmente es diaria) |
@@ -166,7 +169,14 @@ Las rutas protegidas requieren la cabecera `Authorization: Bearer <token>`, obte
 - **Precios.** Se expresan en pesos colombianos, sin decimales. En arriendo corresponden al valor mensual.
 - **Fotos.** Hasta 8 por publicación. Al guardarlas, la API las reduce a un lado mayor de 1600 px en JPG (calidad 82 %), respetando la orientación EXIF de los celulares. Una foto de 4 a 8 MB queda en unos cientos de KB, lo que acelera la carga y ahorra datos móviles. Las zonas transparentes de los PNG quedan blancas y se rechazan imágenes de más de 50 megapíxeles.
 - **Habitaciones.** Una habitación es una publicación con `tipoInmueble = HABITACION`, siempre en arriendo. Se pinta y se filtra aparte de las casas y apartamentos en arriendo mediante el campo calculado `categoria` (`ARRIENDO`, `VENTA` o `HABITACION`). No usa el número de habitaciones y baños del inmueble completo; en su lugar exige baño privado o compartido, amoblada, internet incluido, alimentación incluida, habitaciones disponibles (1 a 20) y quién vive en el inmueble. Al cambiar el tipo de una publicación, la API descarta los datos que dejan de aplicar. La preferencia de convivencia (por ejemplo, "solo mujeres") no forma parte del formulario ni de los filtros; si el propietario quiere indicarla, la escribe en la descripción. Migración V6.
+- **Locales, oficinas y lotes.** Son valores de `tipoInmueble` (`LOCAL`, `OFICINA`, `LOTE`) y se publican en arriendo o en venta, con el color de su operación. Para no llenar el mapa de colores, el color solo indica la operación y el tipo se distingue por la figura del pin y por el desplegable de tipo del mapa (parámetro `grupo`, calculado a partir del tipo, no almacenado). Datos de cada tipo:
+  - Local: área en m² y baños (obligatorios), piso y parqueaderos (opcionales).
+  - Oficina: área en m² y baños (obligatorios), piso, divisiones y parqueaderos (opcionales).
+  - Lote: área en m² (obligatoria), frente y fondo en metros (opcionales). Un lote no tiene piso, baños ni "servicios incluidos en el arriendo".
+
+  El resto de los datos se escribe en la descripción, cuyo texto de ejemplo cambia según el tipo para sugerirlos: si el local está a la calle o en un centro comercial, si es esquinero o tiene mezanine; si la oficina se entrega amoblada; el uso de suelo, la topografía y los servicios públicos del lote. El nombre del campo "conjunto" cambia según el tipo (centro comercial o edificio, edificio, conjunto o condominio). Al cambiar el tipo, la API descarta los datos que dejan de aplicar, igual que con las habitaciones. Bodegas y fincas quedan fuera por ahora: las fincas suelen estar fuera del perímetro de Armenia que se valida. Migraciones V7 (columnas de los tres tipos) y V8 (retira la ubicación del local, el uso de suelo, la topografía y los servicios del lote, y deja `amoblada` solo para las habitaciones).
 - **Vencimiento.** Cada publicación queda vigente 60 días desde que se crea o se renueva (`nestly.publicaciones.vigencia-dias`). Al vencer no se borra: deja de aparecer en el mapa, en la lista y en su página pública, y el propietario la sigue viendo en "Mis publicaciones" para renovarla o eliminarla. Desde 7 días antes (`aviso-dias`) se marca como "por vencer". Las renovaciones no se acumulan: siempre cuentan 60 días desde el momento de renovar. El estado lo calcula la API, para no depender de la hora del dispositivo.
+- **Fecha de publicación.** Es `creadoEn`, que viene en el resumen y en el detalle. No cambia al editar ni al renovar, para no presentar como reciente un inmueble que lleva tiempo publicado. Las tarjetas la muestran como tiempo relativo ("hoy", "ayer", "hace N días" hasta 30 días y luego "hace N meses") y el detalle como fecha exacta. Los días se cuentan por fecha de calendario en Colombia (UTC-5, sin horario de verano): lo publicado a las 11:00 p. m. del día anterior aparece como "ayer".
 
 ## Aviso por correo antes del vencimiento
 
@@ -262,3 +272,4 @@ Expo Go no permite el inicio de sesión con Google, porque Google exige que la a
 - Inicio de sesión con Google en la aplicación móvil (requiere una *development build*).
 - Enlace en el correo de aviso para renovar la publicación sin iniciar sesión.
 - Filtros adicionales por precio, número de habitaciones y barrio.
+- Bodegas y fincas como tipos de inmueble (las fincas requieren ampliar la zona permitida más allá de Armenia).

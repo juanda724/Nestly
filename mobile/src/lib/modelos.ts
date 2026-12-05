@@ -1,9 +1,11 @@
 /** Tipos que reflejan las respuestas y solicitudes de la API (iguales a los de la web). */
 
 export type TipoOperacion = 'ARRIENDO' | 'VENTA';
-export type TipoInmueble = 'CASA' | 'APARTAMENTO' | 'APARTAESTUDIO' | 'HABITACION';
-/** Cómo se pinta y se filtra el mapa: las habitaciones van aparte de las casas y apartamentos en arriendo. */
+export type TipoInmueble = 'CASA' | 'APARTAMENTO' | 'APARTAESTUDIO' | 'HABITACION' | 'LOCAL' | 'OFICINA' | 'LOTE';
+/** Cómo se pinta y se filtra el mapa: las habitaciones van aparte de los demás inmuebles en arriendo. */
 export type Categoria = 'ARRIENDO' | 'VENTA' | 'HABITACION';
+/** Filtro del mapa por tipo de inmueble; VIVIENDA reúne casas, apartamentos, apartaestudios y habitaciones. */
+export type GrupoInmueble = 'VIVIENDA' | 'LOCAL' | 'OFICINA' | 'LOTE';
 /** Quién vive en el inmueble donde se arrienda la habitación. */
 export type QuienVive = 'PROPIETARIO' | 'FAMILIA' | 'ESTUDIANTES' | 'TRABAJADORES' | 'MIXTO';
 export type Rol = 'USUARIO' | 'ADMIN';
@@ -40,17 +42,21 @@ export interface PublicacionResumen {
   tipoInmueble: TipoInmueble;
   precio: number;
   barrio: string;
-  /** Del inmueble completo; null en las habitaciones. */
+  /** Solo en casas, apartamentos y apartaestudios. */
   habitaciones: number | null;
+  /** null en habitaciones y lotes. */
   banos: number | null;
   metrosCuadrados: number | null;
   /** Solo en habitaciones. */
   banoPrivado: boolean | null;
+  /** Solo en habitaciones. */
   amoblada: boolean | null;
   habitacionesDisponibles: number | null;
   latitud: number;
   longitud: number;
   fotoPortada: string | null;
+  /** Fecha de publicación (ISO); no cambia al editar ni al renovar. */
+  creadoEn: string;
   /** Fecha de vencimiento (ISO). Vencida = ya no aparece en el mapa. */
   venceEn: string;
   vencida: boolean;
@@ -82,6 +88,10 @@ export interface PublicacionDetalle {
   alimentacionIncluida: boolean | null;
   habitacionesDisponibles: number | null;
   quienVive: QuienVive | null;
+  parqueaderos: number | null;
+  divisiones: number | null;
+  frenteMetros: number | null;
+  fondoMetros: number | null;
   latitud: number;
   longitud: number;
   fotos: Foto[];
@@ -108,13 +118,17 @@ export interface PublicacionRequest {
   metrosCuadrados: number | null;
   serviciosIncluidos: boolean | null;
   descripcion: string | null;
-  /** Los datos de habitación van en null cuando no es una habitación. */
+  /** Los datos que no aplican al tipo de inmueble van en null. */
   banoPrivado: boolean | null;
   amoblada: boolean | null;
   internetIncluido: boolean | null;
   alimentacionIncluida: boolean | null;
   habitacionesDisponibles: number | null;
   quienVive: QuienVive | null;
+  parqueaderos: number | null;
+  divisiones: number | null;
+  frenteMetros: number | null;
+  fondoMetros: number | null;
   latitud: number;
   longitud: number;
 }

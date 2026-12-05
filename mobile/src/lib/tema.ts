@@ -1,3 +1,5 @@
+import { TipoInmueble } from './modelos';
+
 /** Colores y medidas compartidos (los mismos de la web). */
 export const colores = {
   primario: '#0f766e',
@@ -43,7 +45,21 @@ export const ESTILO_ETIQUETA = {
   HABITACION: { fondo: colores.habitacionSuave, texto: colores.habitacionTexto },
 } as const;
 
-/** Figura blanca dentro del pin: una cama en las habitaciones y una casa en lo demás. */
-export function simboloCategoria(categoria: keyof typeof COLOR_CATEGORIA): 'casa' | 'cama' {
-  return categoria === 'HABITACION' ? 'cama' : 'casa';
+/** Figura blanca dentro del pin (trazos en components/mapa/mapa-html.ts, iguales a los de la web). */
+export type SimboloPin = 'casa' | 'cama' | 'tienda' | 'maletin' | 'lote' | 'punto';
+
+/** El color del pin dice la operación y la figura el tipo de inmueble. */
+export function simboloInmueble(tipo: TipoInmueble): SimboloPin {
+  switch (tipo) {
+    case 'HABITACION':
+      return 'cama';
+    case 'LOCAL':
+      return 'tienda';
+    case 'OFICINA':
+      return 'maletin';
+    case 'LOTE':
+      return 'lote';
+    default:
+      return 'casa';
+  }
 }

@@ -10,6 +10,7 @@ import com.nestly.comun.seguridad.UsuarioActual;
 import com.nestly.foto.Foto;
 import com.nestly.foto.FotoStorage;
 import com.nestly.publicacion.Publicacion.Categoria;
+import com.nestly.publicacion.Publicacion.GrupoInmueble;
 import com.nestly.publicacion.Publicacion.TipoInmueble;
 import com.nestly.publicacion.Publicacion.TipoOperacion;
 import com.nestly.publicacion.PublicacionDtos.PublicacionDetalle;
@@ -40,10 +41,14 @@ public class PublicacionService {
 
     /**
      * Público: solo las publicaciones vigentes aparecen en el mapa.
-     * "Arriendo" son las casas y apartamentos en arriendo; las habitaciones tienen su propia categoría.
+     * "Arriendo" son los inmuebles en arriendo sin las habitaciones, que tienen su propia categoría.
+     * El grupo (vivienda, local, oficina o lote) se filtra en memoria: en una sola ciudad son pocas publicaciones.
+     *
+     * @param categoria null para todas
+     * @param grupo null para todos los tipos de inmueble
      */
     @Transactional(readOnly = true)
-    public List<PublicacionResumen> listar(Categoria categoria) {
+    public List<PublicacionResumen> listar(Categoria categoria, GrupoInmueble grupo) {
         Vigencia vigencia = vigenciaActual();
         Instant ahora = vigencia.ahora();
         List<Publicacion> resultado = categoria == null
@@ -56,7 +61,10 @@ public class PublicacionService {
                     case HABITACION -> publicaciones.findByTipoInmuebleAndVenceEnAfterOrderByCreadoEnDesc(
                             TipoInmueble.HABITACION, ahora);
                 };
-        return resultado.stream().map(p -> PublicacionResumen.de(p, vigencia)).toList();
+        return resultado.stream()
+                .filter(p -> grupo == null || p.getTipoInmueble().grupo() == grupo)
+                .map(p -> PublicacionResumen.de(p, vigencia))
+                .toList();
     }
 
     /**
@@ -167,20 +175,28 @@ public class PublicacionService {
         p.setBarrio(req.barrio().trim());
         p.setDireccion(req.direccion().trim());
         p.setNombreConjunto(textoOpcional(req.nombreConjunto()));
-        p.setPiso(req.piso());
         p.setMetrosCuadrados(req.metrosCuadrados());
         // Cada tipo guarda solo sus datos, para que al cambiar de tipo no queden valores de otro
-        boolean habitacion = req.tipoInmueble() == TipoInmueble.HABITACION;
-        p.setHabitaciones(habitacion ? null : req.habitaciones());
-        p.setBanos(habitacion ? null : req.banos());
+        TipoInmueble tipo = req.tipoInmueble();
+        boolean habitacion = tipo == TipoInmueble.HABITACION;
+        boolean oficina = tipo == TipoInmueble.OFICINA;
+        boolean lote = tipo == TipoInmueble.LOTE;
+        p.setPiso(lote ? null : req.piso());
+        p.setHabitaciones(tipo.esViviendaCompleta() ? req.habitaciones() : null);
+        p.setBanos(habitacion || lote ? null : req.banos());
         p.setBanoPrivado(habitacion ? req.banoPrivado() : null);
         p.setAmoblada(habitacion ? req.amoblada() : null);
         p.setInternetIncluido(habitacion ? req.internetIncluido() : null);
         p.setAlimentacionIncluida(habitacion ? req.alimentacionIncluida() : null);
         p.setHabitacionesDisponibles(habitacion ? req.habitacionesDisponibles() : null);
         p.setQuienVive(habitacion ? req.quienVive() : null);
-        // "Servicios incluidos" solo tiene sentido en arriendo
-        p.setServiciosIncluidos(req.tipoOperacion() == TipoOperacion.ARRIENDO ? req.serviciosIncluidos() : null);
+        p.setParqueaderos(tipo == TipoInmueble.LOCAL || oficina ? req.parqueaderos() : null);
+        p.setDivisiones(oficina ? req.divisiones() : null);
+        p.setFrenteMetros(lote ? req.frenteMetros() : null);
+        p.setFondoMetros(lote ? req.fondoMetros() : null);
+        // "Servicios incluidos" solo tiene sentido en arriendo, y no en un lote
+        boolean conServicios = req.tipoOperacion() == TipoOperacion.ARRIENDO && !lote;
+        p.setServiciosIncluidos(conServicios ? req.serviciosIncluidos() : null);
         p.setDescripcion(textoOpcional(req.descripcion()));
         p.setLatitud(req.latitud());
         p.setLongitud(req.longitud());

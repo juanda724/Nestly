@@ -29,14 +29,36 @@ public class Publicacion {
 
     public enum TipoOperacion { ARRIENDO, VENTA }
 
-    public enum TipoInmueble { CASA, APARTAMENTO, APARTAESTUDIO, HABITACION }
+    /** Opciones del filtro del mapa por tipo de inmueble; vivienda reúne casas, apartamentos, apartaestudios y habitaciones. */
+    public enum GrupoInmueble { VIVIENDA, LOCAL, OFICINA, LOTE }
+
+    public enum TipoInmueble {
+        CASA(GrupoInmueble.VIVIENDA),
+        APARTAMENTO(GrupoInmueble.VIVIENDA),
+        APARTAESTUDIO(GrupoInmueble.VIVIENDA),
+        HABITACION(GrupoInmueble.VIVIENDA),
+        LOCAL(GrupoInmueble.LOCAL),
+        OFICINA(GrupoInmueble.OFICINA),
+        LOTE(GrupoInmueble.LOTE);
+
+        private final GrupoInmueble grupo;
+
+        TipoInmueble(GrupoInmueble grupo) {
+            this.grupo = grupo;
+        }
+
+        public GrupoInmueble grupo() { return grupo; }
+
+        /** Casa, apartamento o apartaestudio: se describen con habitaciones y baños. */
+        public boolean esViviendaCompleta() { return grupo == GrupoInmueble.VIVIENDA && this != HABITACION; }
+    }
 
     /** Quién vive en el inmueble donde se arrienda la habitación. */
     public enum QuienVive { PROPIETARIO, FAMILIA, ESTUDIANTES, TRABAJADORES, MIXTO }
 
     /**
      * Categoría con la que se pinta y se filtra el mapa. Las habitaciones son siempre de arriendo,
-     * pero se muestran aparte de las casas y apartamentos en arriendo.
+     * pero se muestran aparte de los demás inmuebles en arriendo.
      */
     public enum Categoria {
         ARRIENDO, VENTA, HABITACION;
@@ -89,10 +111,10 @@ public class Publicacion {
 
     private Integer piso;
 
-    /** Habitaciones del inmueble completo (vacío en las habitaciones). */
+    /** Habitaciones de una casa, apartamento o apartaestudio (vacío en los demás tipos). */
     private Integer habitaciones;
 
-    /** Baños del inmueble completo (vacío en las habitaciones). */
+    /** Baños de una casa, apartamento, apartaestudio, local u oficina (vacío en habitaciones y lotes). */
     private Integer banos;
 
     @Column(name = "metros_cuadrados")
@@ -109,6 +131,7 @@ public class Publicacion {
     @Column(name = "bano_privado")
     private Boolean banoPrivado;
 
+    /** Solo en habitaciones. */
     private Boolean amoblada;
 
     @Column(name = "internet_incluido")
@@ -123,6 +146,21 @@ public class Publicacion {
     @Enumerated(EnumType.STRING)
     @Column(name = "quien_vive", length = 20)
     private QuienVive quienVive;
+
+    // ---- Locales y oficinas ----
+
+    private Integer parqueaderos;
+
+    /** Oficinas o divisiones internas de una oficina. */
+    private Integer divisiones;
+
+    // ---- Solo para lotes ----
+
+    @Column(name = "frente_metros")
+    private Double frenteMetros;
+
+    @Column(name = "fondo_metros")
+    private Double fondoMetros;
 
     @Column(nullable = false)
     private Double latitud;
@@ -157,8 +195,10 @@ public class Publicacion {
 
     @PrePersist
     void alCrear() {
-        creadoEn = Instant.now();
-        actualizadoEn = creadoEn;
+        if (creadoEn == null) {
+            creadoEn = Instant.now();
+        }
+        actualizadoEn = Instant.now();
     }
 
     @PreUpdate
@@ -256,6 +296,22 @@ public class Publicacion {
 
     public void setQuienVive(QuienVive quienVive) { this.quienVive = quienVive; }
 
+    public Integer getParqueaderos() { return parqueaderos; }
+
+    public void setParqueaderos(Integer parqueaderos) { this.parqueaderos = parqueaderos; }
+
+    public Integer getDivisiones() { return divisiones; }
+
+    public void setDivisiones(Integer divisiones) { this.divisiones = divisiones; }
+
+    public Double getFrenteMetros() { return frenteMetros; }
+
+    public void setFrenteMetros(Double frenteMetros) { this.frenteMetros = frenteMetros; }
+
+    public Double getFondoMetros() { return fondoMetros; }
+
+    public void setFondoMetros(Double fondoMetros) { this.fondoMetros = fondoMetros; }
+
     public boolean esHabitacion() { return tipoInmueble == TipoInmueble.HABITACION; }
 
     public Categoria getCategoria() { return Categoria.de(tipoOperacion, tipoInmueble); }
@@ -270,7 +326,11 @@ public class Publicacion {
 
     public List<Foto> getFotos() { return fotos; }
 
+    /** Fecha de publicación: no cambia al editar ni al renovar. */
     public Instant getCreadoEn() { return creadoEn; }
+
+    /** Solo para los datos de ejemplo; en uso normal la fecha la pone alCrear(). */
+    public void publicadaEl(Instant fecha) { this.creadoEn = fecha; }
 
     public Instant getActualizadoEn() { return actualizadoEn; }
 

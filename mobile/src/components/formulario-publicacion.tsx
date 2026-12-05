@@ -18,6 +18,9 @@ import {
   ETIQUETA_QUIEN_VIVE,
   celularValido,
   correoValido,
+  ejemploDescripcion,
+  esViviendaCompleta,
+  etiquetaConjunto,
   normalizarCelular,
   pesos,
   urlFoto,
@@ -52,6 +55,9 @@ const OPCIONES_QUIEN_VIVE = (Object.keys(ETIQUETA_QUIEN_VIVE) as QuienVive[]).ma
 type Errores = Record<string, string>;
 
 const soloDigitos = (texto: string) => texto.replace(/\D/g, '');
+/** Medidas como 8,5: deja dígitos y un solo separador decimal (punto). */
+const soloDecimal = (texto: string) =>
+  texto.replace(',', '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
 const entero = (texto: string) => (texto.trim() === '' ? null : Number(texto));
 
 /**
@@ -90,8 +96,20 @@ export function FormularioPublicacion({
   const [alimentacion, setAlimentacion] = useState<boolean | null>(null);
   const [disponibles, setDisponibles] = useState('1');
   const [quienVive, setQuienVive] = useState<QuienVive | null>(null);
+  // Locales y oficinas
+  const [parqueaderos, setParqueaderos] = useState('');
+  const [divisiones, setDivisiones] = useState('');
+  // Solo para lotes
+  const [frente, setFrente] = useState('');
+  const [fondo, setFondo] = useState('');
   const esHabitacion = categoria === 'HABITACION';
   const esArriendo = categoria !== 'VENTA';
+  /** Tipo que se va a guardar: la habitación se elige como tipo de oferta. */
+  const tipo: TipoInmueble = esHabitacion ? 'HABITACION' : tipoInmueble;
+  const esVivienda = esViviendaCompleta(tipo);
+  const esLocal = tipo === 'LOCAL';
+  const esOficina = tipo === 'OFICINA';
+  const esLote = tipo === 'LOTE';
   const [descripcion, setDescripcion] = useState('');
   const [contactoNombre, setContactoNombre] = useState(usuario?.nombre ?? '');
   const [contactoTelefono, setContactoTelefono] = useState(usuario?.telefono ?? '');
@@ -208,6 +226,10 @@ export function FormularioPublicacion({
     setAlimentacion(p.alimentacionIncluida);
     setDisponibles(p.habitacionesDisponibles ? String(p.habitacionesDisponibles) : '1');
     setQuienVive(p.quienVive);
+    setParqueaderos(p.parqueaderos === null ? '' : String(p.parqueaderos));
+    setDivisiones(p.divisiones === null ? '' : String(p.divisiones));
+    setFrente(p.frenteMetros === null ? '' : String(p.frenteMetros));
+    setFondo(p.fondoMetros === null ? '' : String(p.fondoMetros));
     setMetros(p.metrosCuadrados ? String(p.metrosCuadrados) : '');
     setServicios(p.serviciosIncluidos);
     setDescripcion(p.descripcion ?? '');
@@ -322,8 +344,8 @@ export function FormularioPublicacion({
     if (!precio || Number(precio) <= 0) e.precio = obligatorio;
     if (!barrio.trim()) e.barrio = obligatorio;
     if (!direccion.trim()) e.direccion = obligatorio;
+    const elige = 'Elige una opción.';
     if (esHabitacion) {
-      const elige = 'Elige una opción.';
       if (banoPrivado === null) e.banoPrivado = elige;
       if (amoblada === null) e.amoblada = elige;
       if (internet === null) e.internetIncluido = elige;
@@ -333,15 +355,28 @@ export function FormularioPublicacion({
       else if (Number(disponibles) < 1 || Number(disponibles) > 20) {
         e.habitacionesDisponibles = 'Escribe un número entre 1 y 20.';
       }
-    } else {
+    }
+    if (esVivienda) {
       if (!habitaciones) e.habitaciones = obligatorio;
       else if (Number(habitaciones) > 30) e.habitaciones = 'El valor máximo es 30.';
+    }
+    if (esVivienda || esLocal || esOficina) {
       if (!banos) e.banos = obligatorio;
       else if (Number(banos) > 20) e.banos = 'El valor máximo es 20.';
     }
-    if (piso && (Number(piso) < 1 || Number(piso) > 60)) e.piso = 'Escribe un piso entre 1 y 60.';
-    if (metros && Number(metros) < 1) e.metrosCuadrados = 'Debe ser mayor que cero.';
-    if (esArriendo && servicios === null) e.serviciosIncluidos = 'Elige una opción.';
+    if ((esLocal || esOficina) && parqueaderos && Number(parqueaderos) > 100) {
+      e.parqueaderos = 'El valor máximo es 100.';
+    }
+    if (esOficina && divisiones && Number(divisiones) > 100) e.divisiones = 'El valor máximo es 100.';
+    if (esLote) {
+      if (frente && !(Number(frente) > 0)) e.frenteMetros = 'Debe ser mayor que cero.';
+      if (fondo && !(Number(fondo) > 0)) e.fondoMetros = 'Debe ser mayor que cero.';
+    }
+    if (!esLote && piso && (Number(piso) < 1 || Number(piso) > 60)) e.piso = 'Escribe un piso entre 1 y 60.';
+    // En locales, oficinas y lotes el área es obligatoria
+    if (!metros && (esLocal || esOficina || esLote)) e.metrosCuadrados = obligatorio;
+    else if (metros && Number(metros) < 1) e.metrosCuadrados = 'Debe ser mayor que cero.';
+    if (esArriendo && !esLote && servicios === null) e.serviciosIncluidos = elige;
     if (!contactoNombre.trim()) e.contactoNombre = obligatorio;
     if (!contactoTelefono.trim()) e.contactoTelefono = obligatorio;
     else if (!celularValido(contactoTelefono)) {
@@ -365,7 +400,7 @@ export function FormularioPublicacion({
 
     const solicitud: PublicacionRequest = {
       tipoOperacion: esArriendo ? 'ARRIENDO' : 'VENTA',
-      tipoInmueble: esHabitacion ? 'HABITACION' : tipoInmueble,
+      tipoInmueble: tipo,
       precio: Number(precio),
       contactoNombre: contactoNombre.trim(),
       contactoTelefono: normalizarCelular(contactoTelefono),
@@ -373,11 +408,12 @@ export function FormularioPublicacion({
       barrio: barrio.trim(),
       direccion: direccion.trim(),
       nombreConjunto: conjunto.trim() || null,
-      piso: entero(piso),
-      habitaciones: esHabitacion ? null : Number(habitaciones),
-      banos: esHabitacion ? null : Number(banos),
+      // Solo se envían los datos del tipo elegido (la API descarta los demás de todos modos)
+      piso: esLote ? null : entero(piso),
+      habitaciones: esVivienda ? Number(habitaciones) : null,
+      banos: esVivienda || esLocal || esOficina ? Number(banos) : null,
       metrosCuadrados: entero(metros),
-      serviciosIncluidos: esArriendo ? servicios : null,
+      serviciosIncluidos: esArriendo && !esLote ? servicios : null,
       descripcion: descripcion.trim() || null,
       banoPrivado: esHabitacion ? banoPrivado : null,
       amoblada: esHabitacion ? amoblada : null,
@@ -385,6 +421,10 @@ export function FormularioPublicacion({
       alimentacionIncluida: esHabitacion ? alimentacion : null,
       habitacionesDisponibles: esHabitacion ? entero(disponibles) : null,
       quienVive: esHabitacion ? quienVive : null,
+      parqueaderos: esLocal || esOficina ? entero(parqueaderos) : null,
+      divisiones: esOficina ? entero(divisiones) : null,
+      frenteMetros: esLote && frente ? Number(frente) : null,
+      fondoMetros: esLote && fondo ? Number(fondo) : null,
       latitud: ubicacion.lat,
       longitud: ubicacion.lng,
     };
@@ -484,7 +524,7 @@ export function FormularioPublicacion({
           <Subtitulo>Ubicación</Subtitulo>
           <Campo etiqueta="Barrio" value={barrio} onChangeText={alCambiarBarrio} error={error_('barrio')} />
           <Campo
-            etiqueta="Conjunto o edificio"
+            etiqueta={etiquetaConjunto(tipo)}
             opcional
             value={conjunto}
             onChangeText={cambiar('nombreConjunto', setConjunto)}
@@ -556,15 +596,17 @@ export function FormularioPublicacion({
             ))
           )}
 
-          <Campo
-            etiqueta="Piso"
-            opcional
-            value={piso}
-            onChangeText={cambiar('piso', setPiso, soloDigitos)}
-            keyboardType="number-pad"
-            ayuda="Ejemplo: 3 para un tercer piso."
-            error={error_('piso')}
-          />
+          {!esLote && (
+            <Campo
+              etiqueta="Piso"
+              opcional
+              value={piso}
+              onChangeText={cambiar('piso', setPiso, soloDigitos)}
+              keyboardType="number-pad"
+              ayuda="Ejemplo: 3 para un tercer piso."
+              error={error_('piso')}
+            />
+          )}
         </Panel>
 
         {/* 3. Características */}
@@ -628,37 +670,93 @@ export function FormularioPublicacion({
                 error={error_('habitacionesDisponibles')}
               />
             </>
+          ) : esLote ? (
+            <>
+              <View style={estilos.fila}>
+                <View style={estilos.columna}>
+                  <Campo
+                    etiqueta="Frente en metros"
+                    opcional
+                    value={frente}
+                    onChangeText={cambiar('frenteMetros', setFrente, soloDecimal)}
+                    keyboardType="decimal-pad"
+                    error={error_('frenteMetros')}
+                  />
+                </View>
+                <View style={estilos.columna}>
+                  <Campo
+                    etiqueta="Fondo en metros"
+                    opcional
+                    value={fondo}
+                    onChangeText={cambiar('fondoMetros', setFondo, soloDecimal)}
+                    keyboardType="decimal-pad"
+                    error={error_('fondoMetros')}
+                  />
+                </View>
+              </View>
+            </>
           ) : (
-            <View style={estilos.fila}>
-              <View style={estilos.columna}>
-                <Campo
-                  etiqueta="Habitaciones"
-                  value={habitaciones}
-                  onChangeText={cambiar('habitaciones', setHabitaciones, soloDigitos)}
-                  keyboardType="number-pad"
-                  error={error_('habitaciones')}
-                />
+            <>
+              <View style={estilos.fila}>
+                {esVivienda && (
+                  <View style={estilos.columna}>
+                    <Campo
+                      etiqueta="Habitaciones"
+                      value={habitaciones}
+                      onChangeText={cambiar('habitaciones', setHabitaciones, soloDigitos)}
+                      keyboardType="number-pad"
+                      error={error_('habitaciones')}
+                    />
+                  </View>
+                )}
+                <View style={estilos.columna}>
+                  <Campo
+                    etiqueta="Baños"
+                    value={banos}
+                    onChangeText={cambiar('banos', setBanos, soloDigitos)}
+                    keyboardType="number-pad"
+                    error={error_('banos')}
+                  />
+                </View>
               </View>
-              <View style={estilos.columna}>
-                <Campo
-                  etiqueta="Baños"
-                  value={banos}
-                  onChangeText={cambiar('banos', setBanos, soloDigitos)}
-                  keyboardType="number-pad"
-                  error={error_('banos')}
-                />
-              </View>
-            </View>
+              {!esVivienda && (
+                <View style={estilos.fila}>
+                  {esOficina && (
+                    <View style={estilos.columna}>
+                      <Campo
+                        etiqueta="Divisiones"
+                        opcional
+                        value={divisiones}
+                        onChangeText={cambiar('divisiones', setDivisiones, soloDigitos)}
+                        keyboardType="number-pad"
+                        ayuda="Oficinas o espacios separados."
+                        error={error_('divisiones')}
+                      />
+                    </View>
+                  )}
+                  <View style={estilos.columna}>
+                    <Campo
+                      etiqueta="Parqueaderos"
+                      opcional
+                      value={parqueaderos}
+                      onChangeText={cambiar('parqueaderos', setParqueaderos, soloDigitos)}
+                      keyboardType="number-pad"
+                      error={error_('parqueaderos')}
+                    />
+                  </View>
+                </View>
+              )}
+            </>
           )}
           <Campo
             etiqueta={esHabitacion ? 'Área de la habitación en m²' : 'Área en m²'}
-            opcional
+            opcional={esHabitacion || esVivienda}
             value={metros}
             onChangeText={cambiar('metrosCuadrados', setMetros, soloDigitos)}
             keyboardType="number-pad"
             error={error_('metrosCuadrados')}
           />
-          {esArriendo && (
+          {esArriendo && !esLote && (
             <Opciones<boolean>
               etiqueta="¿Los servicios públicos están incluidos en el arriendo?"
               valor={servicios}
@@ -677,7 +775,7 @@ export function FormularioPublicacion({
             onChangeText={cambiar('descripcion', setDescripcion)}
             multiline
             maxLength={2000}
-            placeholder="Ejemplo: apartamento iluminado, con balcón, cerca al parque."
+            placeholder={ejemploDescripcion(tipo)}
             ayuda={`${descripcion.length} / 2000`}
             error={error_('descripcion')}
           />

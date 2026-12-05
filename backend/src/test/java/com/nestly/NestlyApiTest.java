@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -346,6 +347,139 @@ class NestlyApiTest {
                 .andExpect(jsonPath("$.banos").doesNotExist());
     }
 
+    // ---------- Locales, oficinas y lotes ----------
+
+    @Test
+    void localOficinaYLoteSeGuardanConSusDatos() throws Exception {
+        String token = registrar(correoAleatorio());
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(localJson("ARRIENDO")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoria").value("ARRIENDO"))
+                .andExpect(jsonPath("$.tipoInmueble").value("LOCAL"))
+                .andExpect(jsonPath("$.parqueaderos").value(1))
+                .andExpect(jsonPath("$.banos").value(1))
+                .andExpect(jsonPath("$.metrosCuadrados").value(40))
+                // Las divisiones son de oficina y las habitaciones de vivienda: se descartan
+                .andExpect(jsonPath("$.divisiones").doesNotExist())
+                .andExpect(jsonPath("$.habitaciones").doesNotExist());
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(oficinaJson("VENTA")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoria").value("VENTA"))
+                .andExpect(jsonPath("$.divisiones").value(4))
+                .andExpect(jsonPath("$.parqueaderos").value(2))
+                // "Amoblada" solo aplica a las habitaciones: en una oficina se descarta
+                .andExpect(jsonPath("$.amoblada").doesNotExist());
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(loteJson("VENTA")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoria").value("VENTA"))
+                .andExpect(jsonPath("$.metrosCuadrados").value(170))
+                .andExpect(jsonPath("$.frenteMetros").value(8.5))
+                .andExpect(jsonPath("$.fondoMetros").value(20.0))
+                // Un lote no tiene piso ni baños
+                .andExpect(jsonPath("$.piso").doesNotExist())
+                .andExpect(jsonPath("$.banos").doesNotExist());
+    }
+
+    @Test
+    void elMapaSeFiltraPorGrupoDeInmueble() throws Exception {
+        String token = registrar(correoAleatorio());
+        Integer local = crear(token, localJson("ARRIENDO"));
+        Integer oficina = crear(token, oficinaJson("VENTA"));
+        Integer lote = crear(token, loteJson("VENTA"));
+        Integer apartamento = crearPublicacion(token);
+        Integer habitacion = crear(token, habitacionJson("ARRIENDO"));
+
+        mvc.perform(get("/api/publicaciones").param("grupo", "LOCAL"))
+                .andExpect(jsonPath("$[*].id", hasItem(local)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(oficina))))
+                .andExpect(jsonPath("$[*].id", not(hasItem(lote))))
+                .andExpect(jsonPath("$[*].id", not(hasItem(apartamento))));
+        mvc.perform(get("/api/publicaciones").param("grupo", "OFICINA"))
+                .andExpect(jsonPath("$[*].id", hasItem(oficina)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(local))))
+                .andExpect(jsonPath("$[*].id", not(hasItem(apartamento))));
+        // Vivienda incluye las habitaciones
+        mvc.perform(get("/api/publicaciones").param("grupo", "VIVIENDA"))
+                .andExpect(jsonPath("$[*].id", hasItem(apartamento)))
+                .andExpect(jsonPath("$[*].id", hasItem(habitacion)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(local))));
+        mvc.perform(get("/api/publicaciones").param("grupo", "LOTE"))
+                .andExpect(jsonPath("$[*].id", hasItem(lote)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(oficina))));
+        // Los dos filtros se combinan
+        mvc.perform(get("/api/publicaciones").param("categoria", "VENTA").param("grupo", "OFICINA"))
+                .andExpect(jsonPath("$[*].id", hasItem(oficina)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(lote))));
+        mvc.perform(get("/api/publicaciones").param("categoria", "VENTA").param("grupo", "LOCAL"))
+                .andExpect(jsonPath("$[*].id", not(hasItem(local))));
+        // Un valor que ya no existe se rechaza
+        mvc.perform(get("/api/publicaciones").param("grupo", "COMERCIAL"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void cadaTipoNuevoExigeSusDatos() throws Exception {
+        String token = registrar(correoAleatorio());
+        String base = """
+                {"tipoOperacion": "VENTA", "tipoInmueble": "%s", "precio": 90000000,
+                 "contactoNombre": "Ana Gómez", "contactoTelefono": "3001234567", "barrio": "Centro",
+                 "direccion": "Calle 18 # 16-22", "latitud": 4.5339, "longitud": -75.6811}""";
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(base.formatted("LOCAL")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.metrosCuadrados").value("Indica el área en m²"))
+                .andExpect(jsonPath("$.errores.banos").value("El número de baños es obligatorio"))
+                .andExpect(jsonPath("$.errores.habitaciones").doesNotExist());
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(base.formatted("OFICINA")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.metrosCuadrados").exists())
+                .andExpect(jsonPath("$.errores.banos").exists())
+                .andExpect(jsonPath("$.errores.amoblada").doesNotExist());
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(base.formatted("LOTE")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.metrosCuadrados").exists())
+                .andExpect(jsonPath("$.errores.banos").doesNotExist());
+
+        // Un lote en arriendo no pide "servicios incluidos": no hay servicios que incluir
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(loteJson("ARRIENDO")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.serviciosIncluidos").doesNotExist());
+
+        mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loteJson("VENTA").replace("\"frenteMetros\": 8.5", "\"frenteMetros\": 0")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.frenteMetros").value("El frente debe ser mayor que cero"));
+    }
+
+    @Test
+    void alPasarAUnLoteSeDescartanLosDatosDeVivienda() throws Exception {
+        String token = registrar(correoAleatorio());
+        Integer id = crearPublicacion(token);
+        String lote = loteJson("ARRIENDO")
+                .replace("\"latitud\"", "\"habitaciones\": 3, \"banos\": 2, \"piso\": 3, \"latitud\"");
+        mvc.perform(put("/api/publicaciones/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(lote))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipoInmueble").value("LOTE"))
+                .andExpect(jsonPath("$.metrosCuadrados").value(170))
+                .andExpect(jsonPath("$.habitaciones").doesNotExist())
+                .andExpect(jsonPath("$.banos").doesNotExist())
+                .andExpect(jsonPath("$.piso").doesNotExist())
+                .andExpect(jsonPath("$.serviciosIncluidos").doesNotExist());
+    }
+
     // ---------- Vencimiento ----------
 
     @Autowired
@@ -439,6 +573,33 @@ class NestlyApiTest {
                 .andReturn().getResponse().getContentAsString();
         Duration diferencia = Duration.between(leerFecha(primera, "$.venceEn"), leerFecha(segunda, "$.venceEn"));
         assertThat(diferencia).isLessThan(Duration.ofMinutes(1));
+    }
+
+    @Test
+    void laFechaDePublicacionNoCambiaAlEditarNiAlRenovar() throws Exception {
+        String dueno = registrar(correoAleatorio());
+        Integer id = crearPublicacion(dueno);
+        String creada = mvc.perform(get("/api/publicaciones/" + id))
+                .andReturn().getResponse().getContentAsString();
+        Instant publicada = leerFecha(creada, "$.creadoEn");
+        assertThat(Duration.between(publicada, Instant.now())).isLessThan(Duration.ofMinutes(1));
+
+        // El resumen del mapa trae la misma fecha
+        String mapa = mvc.perform(get("/api/publicaciones")).andReturn().getResponse().getContentAsString();
+        List<String> enMapa = JsonPath.read(mapa, "$[?(@.id == " + id + ")].creadoEn");
+        assertThat(Instant.parse(enMapa.getFirst())).isEqualTo(publicada);
+
+        mvc.perform(put("/api/publicaciones/" + id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(publicacionJson("VENTA", 4.5339, -75.6811, null)))
+                .andExpect(status().isOk());
+        venceEn(id, Instant.now().minus(1, ChronoUnit.DAYS));
+        String renovada = mvc.perform(post("/api/publicaciones/" + id + "/renovar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + dueno))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leerFecha(renovada, "$.creadoEn")).isEqualTo(publicada);
     }
 
     // ---------- Geocodificación ----------
@@ -590,6 +751,80 @@ class NestlyApiTest {
                   "quienVive": "ESTUDIANTES",
                   "latitud": 4.5339,
                   "longitud": -75.6811
+                }
+                """.formatted(tipo);
+    }
+
+    private Integer crear(String token, String json) throws Exception {
+        String respuesta = mvc.perform(post("/api/publicaciones").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(respuesta, "$.id");
+    }
+
+    /** Local en centro comercial; incluye divisiones, que no aplican y deben descartarse. */
+    private static String localJson(String tipo) {
+        return """
+                {
+                  "tipoOperacion": "%s",
+                  "tipoInmueble": "LOCAL",
+                  "precio": 2500000,
+                  "contactoNombre": "Ana Gómez",
+                  "contactoTelefono": "3001234567",
+                  "barrio": "Centro",
+                  "direccion": "Carrera 14 # 18-35",
+                  "piso": 1,
+                  "banos": 1,
+                  "metrosCuadrados": 40,
+                  "serviciosIncluidos": false,
+                  "parqueaderos": 1,
+                  "divisiones": 2,
+                  "latitud": 4.5352,
+                  "longitud": -75.6762
+                }
+                """.formatted(tipo);
+    }
+
+    private static String oficinaJson(String tipo) {
+        return """
+                {
+                  "tipoOperacion": "%s",
+                  "tipoInmueble": "OFICINA",
+                  "precio": 320000000,
+                  "contactoNombre": "Ana Gómez",
+                  "contactoTelefono": "3001234567",
+                  "barrio": "La Castellana",
+                  "direccion": "Avenida Bolívar # 14N-50",
+                  "piso": 6,
+                  "banos": 2,
+                  "metrosCuadrados": 80,
+                  "serviciosIncluidos": false,
+                  "amoblada": true,
+                  "parqueaderos": 2,
+                  "divisiones": 4,
+                  "latitud": 4.5505,
+                  "longitud": -75.6640
+                }
+                """.formatted(tipo);
+    }
+
+    /** Lote sin "servicios incluidos", que no aplica a los lotes ni en arriendo. */
+    private static String loteJson(String tipo) {
+        return """
+                {
+                  "tipoOperacion": "%s",
+                  "tipoInmueble": "LOTE",
+                  "precio": 180000000,
+                  "contactoNombre": "Ana Gómez",
+                  "contactoTelefono": "3001234567",
+                  "barrio": "Puerto Espejo",
+                  "direccion": "Calle 60 # 25-10",
+                  "metrosCuadrados": 170,
+                  "frenteMetros": 8.5,
+                  "fondoMetros": 20,
+                  "latitud": 4.5050,
+                  "longitud": -75.7000
                 }
                 """.formatted(tipo);
     }

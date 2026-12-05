@@ -14,19 +14,26 @@ import { Subject, catchError, of, switchMap, tap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { leerError } from '../../core/errores';
-import { Categoria, PublicacionResumen } from '../../core/modelos';
+import { Categoria, GrupoInmueble, PublicacionResumen } from '../../core/modelos';
 import {
   ETIQUETA_CATEGORIA,
   ETIQUETA_INMUEBLE,
   caracteristicas,
   precio,
+  publicadoHace,
   urlFoto,
 } from '../../shared/formato';
-import { COLOR_CATEGORIA, crearMapa, iconoPin, simboloCategoria } from '../../shared/mapa-base';
+import { COLOR_CATEGORIA, crearMapa, iconoPin, simboloInmueble } from '../../shared/mapa-base';
+import { FiltroTipo } from './filtro-tipo';
+
+interface Filtros {
+  categoria: Categoria | null;
+  grupo: GrupoInmueble | null;
+}
 
 @Component({
   selector: 'app-mapa',
-  imports: [RouterLink],
+  imports: [RouterLink, FiltroTipo],
   templateUrl: './mapa.html',
   styleUrl: './mapa.scss',
 })
@@ -36,6 +43,8 @@ export class Mapa {
   private readonly contenedor = viewChild.required<ElementRef<HTMLDivElement>>('mapa');
 
   protected readonly filtro = signal<Categoria | null>(null);
+  /** Segundo filtro; no aplica a las habitaciones, que ya son un solo tipo. */
+  protected readonly grupo = signal<GrupoInmueble | null>(null);
   protected readonly publicaciones = signal<PublicacionResumen[]>([]);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -46,12 +55,13 @@ export class Mapa {
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
   protected readonly precio = precio;
   protected readonly caracteristicas = caracteristicas;
+  protected readonly publicadoHace = publicadoHace;
   protected readonly urlFoto = urlFoto;
 
   private mapa?: L.Map;
   private readonly capa = L.layerGroup();
   private readonly marcadores = new Map<number, L.Marker>();
-  private readonly solicitudes = new Subject<Categoria | null>();
+  private readonly solicitudes = new Subject<Filtros>();
 
   constructor() {
     // switchMap descarta respuestas viejas si el filtro cambia rápido
@@ -61,8 +71,8 @@ export class Mapa {
           this.cargando.set(true);
           this.error.set(null);
         }),
-        switchMap((categoria) =>
-          this.api.listarPublicaciones(categoria).pipe(
+        switchMap(({ categoria, grupo }) =>
+          this.api.listarPublicaciones(categoria, grupo).pipe(
             catchError((e) => {
               this.error.set(leerError(e).mensaje);
               return of(null);
@@ -96,12 +106,22 @@ export class Mapa {
   protected cambiarFiltro(categoria: Categoria | null): void {
     if (this.filtro() !== categoria) {
       this.filtro.set(categoria);
+      if (categoria === 'HABITACION') {
+        this.grupo.set(null); // el desplegable de tipos se oculta con las habitaciones
+      }
+      this.cargar();
+    }
+  }
+
+  protected cambiarGrupo(grupo: GrupoInmueble | null): void {
+    if (this.grupo() !== grupo) {
+      this.grupo.set(grupo);
       this.cargar();
     }
   }
 
   protected cargar(): void {
-    this.solicitudes.next(this.filtro());
+    this.solicitudes.next({ categoria: this.filtro(), grupo: this.grupo() });
   }
 
   /** Centra el mapa en la publicación y abre su ventana. */
@@ -127,7 +147,7 @@ export class Mapa {
 
     for (const p of this.publicaciones()) {
       const marcador = L.marker([p.latitud, p.longitud], {
-        icon: iconoPin(COLOR_CATEGORIA[p.categoria], false, simboloCategoria(p.categoria)),
+        icon: iconoPin(COLOR_CATEGORIA[p.categoria], false, simboloInmueble(p.tipoInmueble)),
         title: titulo(p),
         keyboard: true,
       })
@@ -155,6 +175,10 @@ export class Mapa {
       caja.append(img);
     }
 
+    const fecha = document.createElement('span');
+    fecha.className = 'tarjeta__fecha';
+    fecha.textContent = publicadoHace(p.creadoEn);
+
     const etiqueta = document.createElement('span');
     etiqueta.className = `etiqueta etiqueta--${p.categoria.toLowerCase()}`;
     etiqueta.textContent = ETIQUETA_CATEGORIA[p.categoria];
@@ -179,12 +203,12 @@ export class Mapa {
       this.router.navigate(['/publicaciones', p.id]);
     });
 
-    caja.append(etiqueta, valor, tipo, detalle, enlace);
+    caja.append(fecha, etiqueta, valor, tipo, detalle, enlace);
     return caja;
   }
 }
 
-/** Texto del pin para lectores de pantalla: "Apartamento en arriendo, Centro" o "Habitación en arriendo, Centro". */
+/** Texto del pin para lectores de pantalla: "Apartamento en arriendo, Centro" o "Lote en venta, Centro". */
 function titulo(p: PublicacionResumen): string {
   const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
   return `${ETIQUETA_INMUEBLE[p.tipoInmueble]} ${operacion}, ${p.barrio}`;

@@ -39,11 +39,18 @@ export const MAPA_HTML = `<!doctype html>
     maxZoom: 19, attribution: '&copy; OpenStreetMap'
   }).addTo(mapa);
 
-  // Figura blanca dentro del pin, para no depender solo del color (igual que en la web)
+  // Figura blanca dentro del pin según el tipo de inmueble (iguales a web/src/app/shared/mapa-base.ts)
   var SIMBOLOS = {
     casa: '<path d="M15 7.5 7.5 14H10v6.5h3.6v-4h2.8v4H20V14h2.5z" fill="#fff"/>',
     cama: '<path d="M8 10.5h2v5h11.2a1.3 1.3 0 0 1 1.3 1.3v4.7h-2v-2h-10.5v2H8z" fill="#fff"/>' +
       '<rect x="11" y="12.6" width="4.4" height="2.4" rx="1.1" fill="#fff"/>',
+    tienda: '<path d="M9 7.5h12l2 4.5H7z" fill="#fff"/>' +
+      '<path d="M8.5 13.2h13V21h-13zM13.3 21v-4.6h3.4V21z" fill="#fff" fill-rule="evenodd"/>',
+    maletin: '<path d="M12.6 10.2V8.6c0-.6.5-1.1 1.1-1.1h2.6c.6 0 1.1.5 1.1 1.1v1.6" fill="none" stroke="#fff" stroke-width="1.5"/>' +
+      '<rect x="7.5" y="10.2" width="15" height="10.3" rx="1.6" fill="#fff"/>',
+    lote: '<rect x="10.2" y="7.2" width="1.5" height="12" fill="#fff"/>' +
+      '<path d="M11.7 7.4 19.5 10.4 11.7 13.4z" fill="#fff"/>' +
+      '<path d="M6.5 21.2c2.5-1.7 5.4-2.5 8.5-2.5s6 .8 8.5 2.5z" fill="#fff"/>',
     punto: '<circle cx="15" cy="15" r="5.5" fill="#fff"/>'
   };
 

@@ -60,6 +60,7 @@
 
         <!-- Información -->
         <section class="panel">
+          <p class="texto-suave detalle__fecha">{{ fechaPublicacion(p.creadoEn) }}</p>
           <span class="etiqueta etiqueta--{{ p.categoria.toLowerCase() }}">{{ etiquetaCategoria[p.categoria] }}</span>
           <h1 class="detalle__titulo">{{ etiquetaInmueble[p.tipoInmueble] }} en {{ p.barrio }}</h1>
           <p class="detalle__precio">{{ precio(p.precio, p.tipoOperacion) }}</p>
@@ -97,15 +98,42 @@
                   <dd>{{ etiquetaQuienVive[p.quienVive] }}</dd>
                 </div>
               }
+            } @else if (p.tipoInmueble === 'LOTE') {
+              @if (p.frenteMetros) {
+                <div>
+                  <dt>Frente</dt>
+                  <dd>{{ metros(p.frenteMetros) }}</dd>
+                </div>
+              }
+              @if (p.fondoMetros) {
+                <div>
+                  <dt>Fondo</dt>
+                  <dd>{{ metros(p.fondoMetros) }}</dd>
+                </div>
+              }
             } @else {
-              <div>
-                <dt>Habitaciones</dt>
-                <dd>{{ p.habitaciones }}</dd>
-              </div>
+              @if (esViviendaCompleta(p.tipoInmueble)) {
+                <div>
+                  <dt>Habitaciones</dt>
+                  <dd>{{ p.habitaciones }}</dd>
+                </div>
+              }
               <div>
                 <dt>Baños</dt>
                 <dd>{{ p.banos }}</dd>
               </div>
+              @if (p.tipoInmueble === 'OFICINA' && p.divisiones != null) {
+                <div>
+                  <dt>Divisiones</dt>
+                  <dd>{{ p.divisiones }}</dd>
+                </div>
+              }
+              @if (p.parqueaderos != null) {
+                <div>
+                  <dt>Parqueaderos</dt>
+                  <dd>{{ p.parqueaderos }}</dd>
+                </div>
+              }
             }
             @if (p.metrosCuadrados) {
               <div>
@@ -127,7 +155,7 @@
             }
             @if (p.nombreConjunto) {
               <div>
-                <dt>Conjunto</dt>
+                <dt>{{ etiquetaConjunto(p.tipoInmueble) }}</dt>
                 <dd>{{ p.nombreConjunto }}</dd>
               </div>
             }
@@ -162,7 +190,6 @@
             <a class="boton boton--secundario boton--bloque contacto__correo" [href]="correo">Enviar un correo</a>
             <p class="campo__ayuda contacto__direccion-correo">{{ p.contactoEmail }}</p>
           }
-          <p class="texto-suave contacto__fecha">Publicado el {{ p.creadoEn | date: 'longDate' }}</p>
         </section>
 
         @if (puedeModificar()) {

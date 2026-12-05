@@ -22,13 +22,16 @@ import {
   ETIQUETA_QUIEN_VIVE,
   enlaceCorreo,
   enlaceWhatsapp,
-  fechaLarga,
+  esViviendaCompleta,
+  etiquetaConjunto,
+  fechaPublicacion,
+  metros,
   precio,
   urlFoto,
 } from '@/lib/formato';
 import { PublicacionDetalle } from '@/lib/modelos';
 import { useSesion } from '@/lib/sesion';
-import { COLOR_CATEGORIA, colores, radioPequeno, simboloCategoria } from '@/lib/tema';
+import { COLOR_CATEGORIA, colores, radioPequeno, simboloInmueble } from '@/lib/tema';
 
 export default function PantallaDetalle() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -123,15 +126,21 @@ export default function PantallaDetalle() {
       datos.push(['Disponibles', `${n} ${n === 1 ? 'habitación' : 'habitaciones'}`]);
     }
     if (p.quienVive) datos.push(['Quién vive en el inmueble', ETIQUETA_QUIEN_VIVE[p.quienVive]]);
+  } else if (p.tipoInmueble === 'LOTE') {
+    if (p.frenteMetros) datos.push(['Frente', metros(p.frenteMetros)]);
+    if (p.fondoMetros) datos.push(['Fondo', metros(p.fondoMetros)]);
   } else {
-    datos.push(['Habitaciones', String(p.habitaciones)], ['Baños', String(p.banos)]);
+    if (esViviendaCompleta(p.tipoInmueble)) datos.push(['Habitaciones', String(p.habitaciones)]);
+    datos.push(['Baños', String(p.banos)]);
+    if (p.tipoInmueble === 'OFICINA' && p.divisiones != null) datos.push(['Divisiones', String(p.divisiones)]);
+    if (p.parqueaderos != null) datos.push(['Parqueaderos', String(p.parqueaderos)]);
   }
   if (p.metrosCuadrados) datos.push(['Área', `${p.metrosCuadrados} m²`]);
   if (p.piso) datos.push(['Piso', String(p.piso)]);
   if (p.tipoOperacion === 'ARRIENDO' && p.serviciosIncluidos !== null) {
     datos.push(['Servicios públicos', p.serviciosIncluidos ? 'Incluidos' : 'Se pagan aparte']);
   }
-  if (p.nombreConjunto) datos.push(['Conjunto', p.nombreConjunto]);
+  if (p.nombreConjunto) datos.push([etiquetaConjunto(p.tipoInmueble), p.nombreConjunto]);
 
   return (
     <ScrollView contentContainerStyle={estilos.scroll} scrollEnabled={scrollActivo}>
@@ -182,6 +191,7 @@ export default function PantallaDetalle() {
         )}
 
         <Panel>
+          <Text style={estilos.fecha}>{fechaPublicacion(p.creadoEn)}</Text>
           <EtiquetaCategoria categoria={p.categoria} />
           <Text style={estilos.titulo}>
             {ETIQUETA_INMUEBLE[p.tipoInmueble]} en {p.barrio}
@@ -220,7 +230,6 @@ export default function PantallaDetalle() {
               <Text style={estilos.correo}>{p.contactoEmail}</Text>
             </>
           )}
-          <Text style={estilos.fecha}>Publicado el {fechaLarga(p.creadoEn)}</Text>
         </Panel>
 
         <Panel>
@@ -232,7 +241,7 @@ export default function PantallaDetalle() {
             <MapaLeaflet
               style={estilos.mapa}
               centro={{ lat: p.latitud, lng: p.longitud, zoom: 16 }}
-              pines={[{ id: p.id, lat: p.latitud, lng: p.longitud, color: COLOR_CATEGORIA[p.categoria], simbolo: simboloCategoria(p.categoria) }]}
+              pines={[{ id: p.id, lat: p.latitud, lng: p.longitud, color: COLOR_CATEGORIA[p.categoria], simbolo: simboloInmueble(p.tipoInmueble) }]}
             />
           </View>
         </Panel>

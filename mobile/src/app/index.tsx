@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FiltroTipo } from '@/components/filtro-tipo';
 import { MapaLeaflet } from '@/components/mapa/mapa-leaflet';
 import { MenuUsuario } from '@/components/menu-usuario';
 import { PinMapa } from '@/components/mapa/use-puente-mapa';
@@ -11,8 +12,8 @@ import { TarjetaPublicacion } from '@/components/tarjeta-publicacion';
 import { Alerta, Boton, Cargando } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
 import { ETIQUETA_INMUEBLE } from '@/lib/formato';
-import { Categoria, PublicacionResumen } from '@/lib/modelos';
-import { COLOR_CATEGORIA, colores, simboloCategoria } from '@/lib/tema';
+import { Categoria, GrupoInmueble, PublicacionResumen } from '@/lib/modelos';
+import { COLOR_CATEGORIA, colores, simboloInmueble } from '@/lib/tema';
 
 const FILTROS: { valor: Categoria | null; texto: string; color?: string }[] = [
   { valor: null, texto: 'Todos' },
@@ -21,7 +22,7 @@ const FILTROS: { valor: Categoria | null; texto: string; color?: string }[] = [
   { valor: 'HABITACION', texto: 'Habitaciones', color: colores.habitacion },
 ];
 
-/** "Apartamento en arriendo, Centro" o "Habitación en arriendo, Centro". */
+/** "Apartamento en arriendo, Centro" o "Lote en venta, Centro". */
 function titulo(p: PublicacionResumen): string {
   const operacion = p.tipoOperacion === 'ARRIENDO' ? 'en arriendo' : 'en venta';
   return `${ETIQUETA_INMUEBLE[p.tipoInmueble]} ${operacion}, ${p.barrio}`;
@@ -31,6 +32,8 @@ export default function PantallaMapa() {
   const insets = useSafeAreaInsets();
   const angosto = useWindowDimensions().width < 400;
   const [filtro, setFiltro] = useState<Categoria | null>(null);
+  // Segundo filtro; no aplica a las habitaciones, que ya son un solo tipo
+  const [grupo, setGrupo] = useState<GrupoInmueble | null>(null);
   const [vista, setVista] = useState<'mapa' | 'lista'>('mapa');
   const [publicaciones, setPublicaciones] = useState<PublicacionResumen[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -38,12 +41,12 @@ export default function PantallaMapa() {
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
   const solicitud = useRef(0);
 
-  const cargar = useCallback(async (categoria: Categoria | null) => {
+  const cargar = useCallback(async (categoria: Categoria | null, tipo: GrupoInmueble | null) => {
     const numero = ++solicitud.current; // descarta respuestas viejas si el filtro cambia rápido
     setCargando(true);
     setError(null);
     try {
-      const lista = await api.listarPublicaciones(categoria);
+      const lista = await api.listarPublicaciones(categoria, tipo);
       if (numero === solicitud.current) {
         setPublicaciones(lista);
         setSeleccionada((actual) => (lista.some((p) => p.id === actual) ? actual : null));
@@ -58,9 +61,14 @@ export default function PantallaMapa() {
   // Se recarga cada vez que se vuelve a esta pestaña (por ejemplo, después de publicar)
   useFocusEffect(
     useCallback(() => {
-      cargar(filtro);
-    }, [cargar, filtro]),
+      cargar(filtro, grupo);
+    }, [cargar, filtro, grupo]),
   );
+
+  const cambiarFiltro = (valor: Categoria | null) => {
+    setFiltro(valor);
+    if (valor === 'HABITACION') setGrupo(null); // el desplegable de tipos se oculta con las habitaciones
+  };
 
   const pines = useMemo<PinMapa[]>(
     () =>
@@ -69,7 +77,7 @@ export default function PantallaMapa() {
         lat: p.latitud,
         lng: p.longitud,
         color: COLOR_CATEGORIA[p.categoria],
-        simbolo: simboloCategoria(p.categoria),
+        simbolo: simboloInmueble(p.tipoInmueble),
         titulo: titulo(p),
       })),
     [publicaciones],
@@ -120,7 +128,7 @@ export default function PantallaMapa() {
                 key={f.texto}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: activo }}
-                onPress={() => setFiltro(f.valor)}
+                onPress={() => cambiarFiltro(f.valor)}
                 style={[estilos.chip, activo && estilos.chipActivo]}>
                 {f.color && <View style={[estilos.punto, { backgroundColor: f.color }]} />}
                 <Text style={[estilos.textoChip, activo && estilos.textoChipActivo]}>{f.texto}</Text>
@@ -128,12 +136,13 @@ export default function PantallaMapa() {
             );
           })}
         </ScrollView>
+        {filtro !== 'HABITACION' && <FiltroTipo valor={grupo} onCambio={setGrupo} />}
       </View>
 
       {error && (
         <View style={estilos.error}>
           <Alerta tipo="error">{error}</Alerta>
-          <Boton titulo="Reintentar" variante="secundario" pequeno onPress={() => cargar(filtro)} />
+          <Boton titulo="Reintentar" variante="secundario" pequeno onPress={() => cargar(filtro, grupo)} />
         </View>
       )}
 
@@ -185,7 +194,7 @@ export default function PantallaMapa() {
           keyExtractor={(p) => String(p.id)}
           contentContainerStyle={estilos.lista}
           refreshing={cargando}
-          onRefresh={() => cargar(filtro)}
+          onRefresh={() => cargar(filtro, grupo)}
           ListHeaderComponent={
             <Text style={estilos.conteo}>
               {publicaciones.length} {publicaciones.length === 1 ? 'inmueble disponible' : 'inmuebles disponibles'}

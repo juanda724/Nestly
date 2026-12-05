@@ -7,7 +7,7 @@ import { TarjetaPublicacion } from '@/components/tarjeta-publicacion';
 import { Alerta, Boton, Cargando, Panel, TextoSuave, Vigencia } from '@/components/ui';
 import { api, mensajeDe } from '@/lib/api';
 import { confirmar } from '@/lib/confirmar';
-import { ETIQUETA_INMUEBLE } from '@/lib/formato';
+import { inmuebleConArticulo } from '@/lib/formato';
 import { PublicacionResumen } from '@/lib/modelos';
 import { useSesion } from '@/lib/sesion';
 
@@ -68,7 +68,7 @@ function ListaPropia() {
     const verbo = p.tipoOperacion === 'ARRIENDO' ? 'arrendó' : 'vendió';
     const ok = await confirmar(
       `¿Ya se ${verbo}?`,
-      `El ${ETIQUETA_INMUEBLE[p.tipoInmueble].toLowerCase()} de ${p.barrio} se eliminará del mapa y no se podrá recuperar.`,
+      `${mayuscula(inmuebleConArticulo(p.tipoInmueble))} de ${p.barrio} se eliminará del mapa y no se podrá recuperar.`,
       'Retirar',
     );
     if (!ok) return;
@@ -157,6 +157,11 @@ function ListaPropia() {
       )}
     />
   );
+}
+
+/** "la casa" → "La casa" */
+function mayuscula(texto: string): string {
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 function prioridad(p: PublicacionResumen): number {

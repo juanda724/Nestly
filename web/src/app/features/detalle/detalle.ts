@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -25,15 +24,19 @@ import {
   ETIQUETA_QUIEN_VIVE,
   enlaceCorreo,
   enlaceWhatsapp,
+  esViviendaCompleta,
+  etiquetaConjunto,
+  fechaPublicacion,
+  metros,
   precio,
   urlFoto,
   vigencia,
 } from '../../shared/formato';
-import { COLOR_CATEGORIA, crearMapa, iconoPin, simboloCategoria } from '../../shared/mapa-base';
+import { COLOR_CATEGORIA, crearMapa, iconoPin, simboloInmueble } from '../../shared/mapa-base';
 
 @Component({
   selector: 'app-detalle',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink],
   templateUrl: './detalle.html',
   styleUrl: './detalle.scss',
 })
@@ -53,6 +56,7 @@ export class Detalle {
   protected readonly retirando = signal(false);
   protected readonly renovando = signal(false);
   protected readonly vigencia = vigencia;
+  protected readonly fechaPublicacion = fechaPublicacion;
 
   protected readonly puedeModificar = computed(() => {
     const p = this.publicacion();
@@ -63,6 +67,9 @@ export class Detalle {
   protected readonly etiquetaCategoria = ETIQUETA_CATEGORIA;
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
   protected readonly etiquetaQuienVive = ETIQUETA_QUIEN_VIVE;
+  protected readonly esViviendaCompleta = esViviendaCompleta;
+  protected readonly etiquetaConjunto = etiquetaConjunto;
+  protected readonly metros = metros;
   protected readonly precio = precio;
   protected readonly urlFoto = urlFoto;
   protected readonly enlaceWhatsapp = enlaceWhatsapp;
@@ -87,7 +94,7 @@ export class Detalle {
           scrollWheelZoom: false,
         });
         L.marker([p.latitud, p.longitud], {
-          icon: iconoPin(COLOR_CATEGORIA[p.categoria], true, simboloCategoria(p.categoria)),
+          icon: iconoPin(COLOR_CATEGORIA[p.categoria], true, simboloInmueble(p.tipoInmueble)),
         }).addTo(this.mapa);
       }
     });

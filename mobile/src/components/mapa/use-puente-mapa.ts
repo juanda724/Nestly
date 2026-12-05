@@ -1,5 +1,7 @@
 import { Ref, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
+import { SimboloPin } from '@/lib/tema';
+
 /** Pin que se pinta en el mapa. */
 export interface PinMapa {
   id: number;
@@ -7,7 +9,7 @@ export interface PinMapa {
   lng: number;
   color: string;
   /** Figura blanca dentro del pin (por defecto, un punto). */
-  simbolo?: 'casa' | 'cama' | 'punto';
+  simbolo?: SimboloPin;
   titulo?: string;
 }
 

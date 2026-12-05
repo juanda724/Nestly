@@ -7,6 +7,7 @@ import {
   Categoria,
   DireccionSugerida,
   Foto,
+  GrupoInmueble,
   PerfilRequest,
   PublicacionDetalle,
   PublicacionRequest,
@@ -20,8 +21,14 @@ import {
 export class ApiService {
   private readonly http = inject(HttpClient);
 
-  listarPublicaciones(categoria: Categoria | null): Observable<PublicacionResumen[]> {
-    const params = categoria ? new HttpParams().set('categoria', categoria) : undefined;
+  listarPublicaciones(categoria: Categoria | null, grupo: GrupoInmueble | null = null): Observable<PublicacionResumen[]> {
+    let params = new HttpParams();
+    if (categoria) {
+      params = params.set('categoria', categoria);
+    }
+    if (grupo) {
+      params = params.set('grupo', grupo);
+    }
     return this.http.get<PublicacionResumen[]>(`${API_URL}/api/publicaciones`, { params });
   }
 

@@ -35,6 +35,9 @@ import {
   ETIQUETA_CATEGORIA,
   ETIQUETA_INMUEBLE,
   ETIQUETA_QUIEN_VIVE,
+  ejemploDescripcion,
+  esViviendaCompleta,
+  etiquetaConjunto,
   normalizarCelular,
   pesos,
   urlFoto,
@@ -69,6 +72,10 @@ type Campo =
   | 'alimentacionIncluida'
   | 'habitacionesDisponibles'
   | 'quienVive'
+  | 'parqueaderos'
+  | 'divisiones'
+  | 'frenteMetros'
+  | 'fondoMetros'
   | 'descripcion'
   | 'contactoNombre'
   | 'contactoTelefono'
@@ -121,6 +128,11 @@ export class FormularioPublicacion {
     alimentacionIncluida: this.fb.control<boolean | null>(null),
     habitacionesDisponibles: this.fb.control<number | null>(1),
     quienVive: this.fb.control<QuienVive | null>(null),
+    // Locales, oficinas y lotes (los obligatorios se activan según el tipo)
+    parqueaderos: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100)]),
+    divisiones: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(100)]),
+    frenteMetros: this.fb.control<number | null>(null, [Validators.min(0.1), Validators.max(10_000)]),
+    fondoMetros: this.fb.control<number | null>(null, [Validators.min(0.1), Validators.max(10_000)]),
     descripcion: ['', Validators.maxLength(2000)],
     contactoNombre: [this.sesion.usuario()?.nombre ?? '', [Validators.required, Validators.maxLength(120)]],
     contactoTelefono: [this.sesion.usuario()?.telefono ?? '', [Validators.required, validadorCelular]],
@@ -131,8 +143,17 @@ export class FormularioPublicacion {
   protected readonly categoria = toSignal(this.form.controls.categoria.valueChanges, {
     initialValue: this.form.controls.categoria.value,
   });
+  private readonly tipoElegido = toSignal(this.form.controls.tipoInmueble.valueChanges, {
+    initialValue: this.form.controls.tipoInmueble.value,
+  });
   protected readonly esArriendo = computed(() => this.categoria() !== 'VENTA');
   protected readonly esHabitacion = computed(() => this.categoria() === 'HABITACION');
+  /** Tipo que se va a guardar: la habitación se elige como categoría. */
+  protected readonly tipo = computed<TipoInmueble>(() => (this.esHabitacion() ? 'HABITACION' : this.tipoElegido()));
+  protected readonly esVivienda = computed(() => esViviendaCompleta(this.tipo()));
+  protected readonly esLote = computed(() => this.tipo() === 'LOTE');
+  protected readonly etiquetaConjunto = computed(() => etiquetaConjunto(this.tipo()));
+  protected readonly ejemploDescripcion = computed(() => ejemploDescripcion(this.tipo()));
   protected readonly precioEscrito = toSignal(this.form.controls.precio.valueChanges, { initialValue: null });
   protected readonly largoDescripcion = toSignal(this.form.controls.descripcion.valueChanges, {
     initialValue: '',
@@ -201,10 +222,13 @@ export class FormularioPublicacion {
       .subscribe(() => (this.direccionDelMapa = false));
     this.form.controls.barrio.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => (this.barrioDelMapa = false));
 
-    // Cada categoría pide sus propios datos
+    // Cada categoría y cada tipo de inmueble piden sus propios datos
     this.form.controls.categoria.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((categoria) => this.ajustarValidadores(categoria));
+      .subscribe(() => this.ajustarValidadores());
+    this.form.controls.tipoInmueble.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.ajustarValidadores());
 
     effect(() => {
       const id = this.id();
@@ -222,19 +246,27 @@ export class FormularioPublicacion {
   }
 
   /**
-   * "Servicios incluidos" solo se pregunta en arriendo (casas, apartamentos y habitaciones).
-   * Habitaciones y baños aplican a casas y apartamentos; los datos de habitación, solo a habitaciones.
+   * Mismas reglas que la API (ReglasPublicacion): "servicios incluidos" solo en arriendo y no en lotes;
+   * habitaciones y baños en casas y apartamentos; área y baños en locales y oficinas; área y datos
+   * del terreno en lotes; los datos de habitación, solo en habitaciones.
    */
-  private ajustarValidadores(categoria: Categoria): void {
+  private ajustarValidadores(): void {
     const c = this.form.controls;
-    const habitacion = categoria === 'HABITACION';
+    const categoria = c.categoria.value;
+    const tipo: TipoInmueble = categoria === 'HABITACION' ? 'HABITACION' : c.tipoInmueble.value;
+    const habitacion = tipo === 'HABITACION';
+    const vivienda = esViviendaCompleta(tipo);
+    const local = tipo === 'LOCAL';
+    const oficina = tipo === 'OFICINA';
+    const lote = tipo === 'LOTE';
     const requerir = (control: (typeof c)[keyof typeof c], requerido: boolean, otros: ValidatorFn[] = []) => {
       control.setValidators(requerido ? [Validators.required, ...otros] : otros);
       control.updateValueAndValidity({ emitEvent: false });
     };
-    requerir(c.serviciosIncluidos, categoria !== 'VENTA');
-    requerir(c.habitaciones, !habitacion, [Validators.min(0), Validators.max(30)]);
-    requerir(c.banos, !habitacion, [Validators.min(0), Validators.max(20)]);
+    requerir(c.serviciosIncluidos, categoria !== 'VENTA' && !lote);
+    requerir(c.habitaciones, vivienda, [Validators.min(0), Validators.max(30)]);
+    requerir(c.banos, vivienda || local || oficina, [Validators.min(0), Validators.max(20)]);
+    requerir(c.metrosCuadrados, local || oficina || lote, [Validators.min(1), Validators.max(100_000)]);
     requerir(c.banoPrivado, habitacion);
     requerir(c.amoblada, habitacion);
     requerir(c.internetIncluido, habitacion);
@@ -501,10 +533,15 @@ export class FormularioPublicacion {
   private construirSolicitud(posicion: L.LatLng): PublicacionRequest {
     const v = this.form.getRawValue();
     const texto = (valor: string) => (valor.trim() ? valor.trim() : null);
-    const habitacion = v.categoria === 'HABITACION';
+    const tipo = this.tipo();
+    const habitacion = tipo === 'HABITACION';
+    const local = tipo === 'LOCAL';
+    const oficina = tipo === 'OFICINA';
+    const lote = tipo === 'LOTE';
+    // Solo se envían los datos del tipo elegido (la API descarta los demás de todos modos)
     return {
       tipoOperacion: v.categoria === 'VENTA' ? 'VENTA' : 'ARRIENDO',
-      tipoInmueble: habitacion ? 'HABITACION' : v.tipoInmueble,
+      tipoInmueble: tipo,
       precio: Math.round(v.precio!),
       contactoNombre: v.contactoNombre.trim(),
       contactoTelefono: normalizarCelular(v.contactoTelefono),
@@ -512,11 +549,11 @@ export class FormularioPublicacion {
       barrio: v.barrio.trim(),
       direccion: v.direccion.trim(),
       nombreConjunto: texto(v.nombreConjunto),
-      piso: v.piso,
-      habitaciones: habitacion ? null : v.habitaciones,
-      banos: habitacion ? null : v.banos,
+      piso: lote ? null : v.piso,
+      habitaciones: esViviendaCompleta(tipo) ? v.habitaciones : null,
+      banos: habitacion || lote ? null : v.banos,
       metrosCuadrados: v.metrosCuadrados,
-      serviciosIncluidos: v.categoria !== 'VENTA' ? v.serviciosIncluidos : null,
+      serviciosIncluidos: v.categoria !== 'VENTA' && !lote ? v.serviciosIncluidos : null,
       descripcion: texto(v.descripcion),
       banoPrivado: habitacion ? v.banoPrivado : null,
       amoblada: habitacion ? v.amoblada : null,
@@ -524,6 +561,10 @@ export class FormularioPublicacion {
       alimentacionIncluida: habitacion ? v.alimentacionIncluida : null,
       habitacionesDisponibles: habitacion ? v.habitacionesDisponibles : null,
       quienVive: habitacion ? v.quienVive : null,
+      parqueaderos: local || oficina ? v.parqueaderos : null,
+      divisiones: oficina ? v.divisiones : null,
+      frenteMetros: lote ? v.frenteMetros : null,
+      fondoMetros: lote ? v.fondoMetros : null,
       latitud: posicion.lat,
       longitud: posicion.lng,
     };
@@ -581,6 +622,10 @@ export class FormularioPublicacion {
       alimentacionIncluida: p.alimentacionIncluida,
       habitacionesDisponibles: p.habitacionesDisponibles ?? 1,
       quienVive: p.quienVive,
+      parqueaderos: p.parqueaderos,
+      divisiones: p.divisiones,
+      frenteMetros: p.frenteMetros,
+      fondoMetros: p.fondoMetros,
       descripcion: p.descripcion ?? '',
       contactoNombre: p.contactoNombre,
       contactoTelefono: p.contactoTelefono,

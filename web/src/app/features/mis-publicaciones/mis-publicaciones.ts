@@ -8,7 +8,9 @@ import {
   ETIQUETA_CATEGORIA,
   ETIQUETA_INMUEBLE,
   caracteristicas,
+  inmuebleConArticulo,
   precio,
+  publicadoHace,
   urlFoto,
   vigencia,
 } from '../../shared/formato';
@@ -53,6 +55,7 @@ function prioridad(p: PublicacionResumen): number {
                 <span class="oculto-visual">Ver publicación</span>
               </a>
               <div class="tarjeta__cuerpo">
+                <span class="tarjeta__fecha">{{ publicadoHace(p.creadoEn) }}</span>
                 <span>
                   <span class="etiqueta etiqueta--{{ p.categoria.toLowerCase() }}">{{ etiquetaCategoria[p.categoria] }}</span>
                 </span>
@@ -161,6 +164,7 @@ export class MisPublicaciones {
   protected readonly etiquetaInmueble = ETIQUETA_INMUEBLE;
   protected readonly precio = precio;
   protected readonly caracteristicas = caracteristicas;
+  protected readonly publicadoHace = publicadoHace;
   protected readonly urlFoto = urlFoto;
 
   constructor() {
@@ -198,7 +202,7 @@ export class MisPublicaciones {
   protected retirar(p: PublicacionResumen): void {
     const verbo = p.tipoOperacion === 'ARRIENDO' ? 'arrendó' : 'vendió';
     const pregunta =
-      `¿Ya se ${verbo} el ${ETIQUETA_INMUEBLE[p.tipoInmueble].toLowerCase()} de ${p.barrio}? ` +
+      `¿Ya se ${verbo} ${inmuebleConArticulo(p.tipoInmueble)} de ${p.barrio}? ` +
       'La publicación se eliminará del mapa y no se podrá recuperar.';
     if (!confirm(pregunta)) {
       return;
